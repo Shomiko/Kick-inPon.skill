@@ -1,0 +1,29 @@
+{
+  "description": "DoD D7: package names that must not appear in package-lock.json (Kick-inPon CLAUDE.md section 3 rule 6). Same list as the Kick-inPon repository. Only catches package names, not network services called indirectly.",
+  "patterns": [
+    {
+      "vendor": "Alibaba",
+      "regex": "^(@alicloud/|@alipay/|@aliyun|aliyun-|ali-oss$|@ali/|alibabacloud|@antv/|@ant-design/)"
+    },
+    {
+      "vendor": "Tencent",
+      "regex": "^(tencentcloud-|@tencent|cos-nodejs-sdk|cos-js-sdk|wechat|wx-|@cloudbase/|tcb-)"
+    },
+    {
+      "vendor": "Baidu",
+      "regex": "^(@baiducloud/|bce-sdk|baidu-|@baidu)"
+    },
+    {
+      "vendor": "ByteDance",
+      "regex": "^(@volcengine/|volcengine|@byteplus/|byteplus|@bytedance/|@byted)"
+    },
+    {
+      "vendor": "Meituan",
+      "regex": "^(@meituan|meituan)"
+    },
+    {
+      "vendor": "Zhipu",
+      "regex": "^(zhipuai|@zhipu|zhipu-|bigmodel)"
+    }
+  ]
+}

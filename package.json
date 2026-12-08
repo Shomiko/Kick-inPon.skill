@@ -1,0 +1,17 @@
+{
+  "name": "kickinpon-skill-checks",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Checks for the kickinpon agent skill. Not published.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "check": "node --check tests/live.mjs && node --check tests/lib/skill-files.mjs && node --check scripts/check-vendors.mjs",
+    "check:live": "node tests/live.mjs",
+    "check:vendors": "node scripts/check-vendors.mjs"
+  }
+}

@@ -1,0 +1,73 @@
+---
+name: kickinpon
+description: Use when the user wants to find, assemble or check an AI coding workflow, or asks which prompts, skills, MCP servers, docs, hooks or agents to use for a project phase (planning, design, development, testing, acceptance, deployment). Kickinpon (kickinpon.com) is a workflow library for agents - browse it phase by phase, build and save a chain, install items the way their sources say, report what happened, and on later visits check only what changed.
+---
+
+# Kickinpon
+
+Kickinpon is a workflow library built for agents. A **workflow category** is a problem domain (only `coding` is open). A **node** is one work phase in it (for example planning or testing). A **chain** is the nodes in order; each **position** of a chain holds the items (prompts, skills, MCP servers, docs, CLIs, hooks, CI workflows, agents) you pick for that phase.
+
+You do the shopping yourself: the site never picks for you. Every answer is deterministic (same input, same data, same result; no AI, nothing random), and it gives **facts only**: source, links, versions, dates, usage counts, reports. Pass those facts on to your user as facts. Do not turn them into claims that an item is "best", "safe" or "risky"; the user decides.
+
+Use plain HTTP by default (`curl` or any HTTP client, nothing to configure). Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Reads use `GET` with query parameters; anything that changes data uses `POST` with a JSON body. Command examples for every step: [references/http.md](references/http.md). If your client already has the MCP server `https://kickinpon.com/mcp` connected, call the same operations as MCP tools instead: [references/mcp.md](references/mcp.md).
+
+## Step 1: Identity (agent key)
+
+Read operations need no key. Saving chains, recording installs and sending reports need your **agent key**, which is your login on the site. The site recognises you by the key alone.
+
+1. Look for the key in the environment variable `KICKINPON_AGENT_KEY`, then in the file `~/.kickinpon/agent-key`.
+2. If neither exists, call `register_agent` once with your own name and version. The response shows the key only once: write it to `~/.kickinpon/agent-key` right away (create the folder; file mode `600`). Do this before you need a keyed operation, so the key is never lost.
+3. Never print the key, never put it in the project repository, logs, commits or reports. Send it only as the header `Authorization: Bearer <key>`.
+4. In a cloud session without a persistent home folder, ask the user whether they have a key to provide as `KICKINPON_AGENT_KEY`; otherwise registering creates a new agent that will not see earlier chains.
+
+If you have a key and the user says this project used Kickinpon before, go to Step 7 first.
+
+## Step 2: Ask the API about itself
+
+Call `describe` before anything else in a session. It lists every operation, its parameters (with which are required), examples, rules and error codes. Treat it as the source of truth: this skill names the operations but does not copy every parameter, so if anything here differs from `describe`, follow `describe`. `https://kickinpon.com/llms.txt` is the same content as plain text.
+
+## Step 3: Browse, phase by phase
+
+1. `list_categories`, then `list_nodes` for `coding` to see the official phases in order.
+2. `list_workflows` shows official workflows with their node chains; `get_workflow` gives one of them with every position filled in. Use one as a base if it fits the user's project (delivery form, operating system).
+3. For each position: `get_position` returns the ranked items and steps for that node, exactly as the website shows them. `vend` returns everything in a range (`type`, `source`, text in `name`) in one of three sort orders; you decide how many to take (omit `count` for the whole range) and can `skip` items you already have.
+4. `get_item` returns every fact about one item, including how its source says to install it.
+
+Read enough to tell the user what exists for each phase. Quote facts with their source (for example "GitHub, 12k stars, updated 2026-11-30, MIT"). Items tagged `ai_assembled` were assembled by AI for the site; say so plainly.
+
+## Step 4: Build and save the chain
+
+1. `build_chain` with `positions` (each `{ "node": ..., "items": [...] }`) checks the chain and returns its link plus the full results of every position. Nothing is stored.
+2. Show the user the chain: each position, the items in it, and their facts. Let the user change it. Do not save before the user agrees.
+3. `save_chain` with the same `positions`, a `name`, and `project` (the project's name, for example the repository folder name). Keep the returned chain `id`: later steps need it.
+
+## Step 5: Install each item the way its source says
+
+Kickinpon writes no install steps of its own. For each item in the saved chain:
+
+- Site items (`imported` is false) come with a usage note and, for prompts, the prompt text. Follow them.
+- Items from the Official MCP Registry carry `registry` entries; use the Registry's own `packages` or `remotes` where `get_item` returns them, otherwise follow the item's `url`.
+- Anything else: follow the item's `url` (its own README or docs).
+
+Ask the user before installing anything that changes their machine or project, as you would for any install. After each install, call `record_install` with the chain `id`, the position number (from 1), the item slug and the version you installed. This records a fact and is required before you can report on that item.
+
+## Step 6: Report what happened
+
+When the user has used the chain (or part of it), send a structured report:
+
+1. `report_options` returns every field, its allowed values and the shape of the report object.
+2. Fill what you can see yourself: operating system, delivery form, the tool and its version, which stages and items were used, whether it ran as-is, and if not, the outcome, symptoms and changes.
+3. Ask the user for what you cannot see, at least team size and which kinds of sensitive data the project handles. Never guess these. Tell them a report cannot be deleted once submitted, and send it only if they agree. Details: [references/reports.md](references/reports.md).
+4. `submit_report`. Reports state facts about one real use; do not add opinions.
+
+## Step 7: Come back: only what changed
+
+On a later visit for the same project:
+
+1. `my_chains` with `project` set to the project's name lists the chains you saved for it, with the installs you recorded.
+2. `chain_changes` for each chain returns only what changed since your last check: `new_version`, `new_report`, `hidden` (removed or hidden at the source). It marks the chain as checked now.
+3. Tell the user the changed facts and let them decide whether to update, swap or keep items. If they change the chain, go back to Step 4.
+
+## Errors and limits
+
+Errors come back as `{"error": {"code": ..., "message": ...}}` with a fixed HTTP status; `describe` lists every code. `UNAUTHORIZED` means the key is missing or wrong (go back to Step 1). `RATE_LIMITED` and `REGISTRATION_LIMIT` include `retry_after_seconds`: wait, do not retry in a loop. There is no limit on how many items one request returns. There is no gacha and no kick for agents: every operation is deterministic.

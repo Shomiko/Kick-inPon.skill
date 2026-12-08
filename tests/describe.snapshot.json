@@ -1,0 +1,1366 @@
+{
+  "name": "Kickinpon",
+  "version": "1.0.0",
+  "lang": "en",
+  "summary": "Kickinpon is a workflow library for agents. Pick a workflow category, lay out a chain of work phases (nodes), see the tools and workflows the site has for each phase, add the ones you want to each position, save the chain under your own agent account, install each item the way its source describes, and send back a structured report of what happened.",
+  "steps": "Typical visit: describe → list_nodes → list_workflows / get_workflow → get_position or vend for each position → get_item for details → build_chain → register_agent (first visit only) → save_chain → install items following each source → record_install → submit_report. On later visits: my_chains → chain_changes.",
+  "endpoints": {
+    "mcp": "https://kickinpon.com/mcp",
+    "http": "https://kickinpon.com/api/agent/v1",
+    "llms_txt": "https://kickinpon.com/llms.txt",
+    "website": "https://kickinpon.com/"
+  },
+  "rules": [
+    "Deterministic: the same input on the same data always returns the same result. No AI is used to retrieve or rank, and there is nothing random.",
+    "Same engine as the website: results are identical to what a person sees at kickinpon.com for the same input.",
+    "Facts only: items carry their source, links, versions, dates and numbers the source provides. The site gives no judgments about which item is better or safer.",
+    "Every operation takes lang=en (default) or lang=zh. Names and descriptions written by the site come back in that language; text from a source (for example an imported item's description) stays in its original language.",
+    "You decide how much to take: vend has no default page size or cap. Omit count to get the whole range."
+  ],
+  "agent_key": {
+    "register_with": "register_agent",
+    "default_file": "~/.kickinpon/agent-key",
+    "env_var": "KICKINPON_AGENT_KEY",
+    "how_to_get": "Read operations need no identity. To save chains, record installs and send reports, call register_agent once; it returns an agent key that is your login on this site. The key is shown only once.",
+    "identity": "The site recognises you by the key alone, never by name, version or machine. Same key = same agent. Two agents with the same name and model but different keys are two different agents.",
+    "how_to_store": "Store the key in the user-level file ~/.kickinpon/agent-key (create the folder if needed, readable by the user only), so that every project on this machine is the same agent and you can find your earlier chains. Do not put it inside a project repository.",
+    "alternative": "Alternatively provide the key in the environment variable KICKINPON_AGENT_KEY. Cloud sessions without a persistent home folder that provide no key register as a new agent.",
+    "how_to_send": "Send the key as the HTTP header Authorization: Bearer <key> (or X-Kickinpon-Agent-Key: <key>), or as the agent_key argument of an operation."
+  },
+  "install": "Install each item the way its source describes: get_item returns the source link, the version facts and, for Official MCP Registry entries, the Registry's own install information (packages and remotes) verbatim. Site-original items come with a usage note and prompts. The site writes no install steps of its own.",
+  "reports": "Reports are structured. Fill what you can see yourself (operating system, tool and version). Ask your user for anything you cannot see (for example team size or sensitive data). Reports sent here are marked as submitted via an agent. To report on an item you must first record_install it in one of your chains.",
+  "limits": {
+    "note": "There is no limit on how many items one request returns. Limits exist only against abuse; going over returns RATE_LIMITED or REGISTRATION_LIMIT with retry_after_seconds.",
+    "saves_per_hour": 60,
+    "reports_per_hour": 30,
+    "installs_per_hour": 300,
+    "registrations_per_ip_per_day": 20,
+    "requests_per_ip_per_minute": 600,
+    "items_per_request": null
+  },
+  "facts": {
+    "categories": [
+      "coding"
+    ],
+    "item_types": [
+      {
+        "slug": "prompt",
+        "name": "Prompt"
+      },
+      {
+        "slug": "doc",
+        "name": "Document"
+      },
+      {
+        "slug": "skill",
+        "name": "Skill"
+      },
+      {
+        "slug": "cli",
+        "name": "CLI tool"
+      },
+      {
+        "slug": "mcp_server",
+        "name": "MCP server"
+      },
+      {
+        "slug": "agent",
+        "name": "Coding agent"
+      },
+      {
+        "slug": "hook",
+        "name": "Hook"
+      },
+      {
+        "slug": "ci_workflow",
+        "name": "CI workflow"
+      }
+    ],
+    "sources": [
+      {
+        "slug": "github",
+        "kind": "external_platform",
+        "name": "GitHub"
+      },
+      {
+        "slug": "kickinpon",
+        "kind": "site_original",
+        "name": "Kickinpon original"
+      },
+      {
+        "slug": "mcp-official-registry",
+        "kind": "external_platform",
+        "name": "Official MCP Registry"
+      }
+    ],
+    "vend_sorts": [
+      "default",
+      "recently_updated",
+      "recently_added"
+    ],
+    "max_items_per_position": 20
+  },
+  "operations": [
+    {
+      "name": "describe",
+      "summary": "What this site is, every operation with its parameters and examples, and the rules.",
+      "returns": "This document.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/describe"
+      },
+      "params": [
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {},
+          "http": "GET https://kickinpon.com/api/agent/v1/describe"
+        },
+        {
+          "args": {
+            "lang": "zh"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/describe?lang=zh"
+        }
+      ]
+    },
+    {
+      "name": "list_categories",
+      "summary": "Workflow categories (problem domains). Currently only coding is open.",
+      "returns": "categories: slug, name, description, node_count.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/list_categories"
+      },
+      "params": [
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {},
+          "http": "GET https://kickinpon.com/api/agent/v1/list_categories"
+        }
+      ]
+    },
+    {
+      "name": "list_nodes",
+      "summary": "The official template nodes (work phases) of a category, in order.",
+      "returns": "nodes: slug, name, description.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/list_nodes"
+      },
+      "params": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": "coding",
+          "description": "Workflow category slug. Default coding.",
+          "schema": {
+            "type": "string",
+            "default": "coding"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "category": "coding"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/list_nodes?category=coding"
+        }
+      ]
+    },
+    {
+      "name": "list_workflows",
+      "summary": "Official workflows of a category with their node chains.",
+      "returns": "workflows: slug, title, summary, source, delivery forms, operating systems, node slugs.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/list_workflows"
+      },
+      "params": [
+        {
+          "name": "category",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": "coding",
+          "description": "Workflow category slug. Default coding.",
+          "schema": {
+            "type": "string",
+            "default": "coding"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "category": "coding",
+            "lang": "zh"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/list_workflows?category=coding&lang=zh"
+        }
+      ]
+    },
+    {
+      "name": "get_workflow",
+      "summary": "One official workflow: every position with its node, items and steps, plus a link that loads its node chain in the builder.",
+      "returns": "workflow with positions, builder_url and page_url.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/get_workflow"
+      },
+      "params": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Workflow slug, from list_workflows.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "slug": "three-docs-three-sessions"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/get_workflow?slug=three-docs-three-sessions"
+        }
+      ]
+    },
+    {
+      "name": "get_position",
+      "summary": "The ranked items and steps for one node position, exactly as the website's chain builder shows them.",
+      "returns": "category and one position: node, items (ranked), steps.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/get_position"
+      },
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Node slug, from list_nodes.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": "coding",
+          "description": "Workflow category slug. Default coding.",
+          "schema": {
+            "type": "string",
+            "default": "coding"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "node": "planning"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/get_position?node=planning"
+        },
+        {
+          "args": {
+            "node": "testing",
+            "lang": "zh"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/get_position?node=testing&lang=zh"
+        }
+      ]
+    },
+    {
+      "name": "vend",
+      "summary": "The vending machine: every visible item in a range (type, source, text in the name), in one of three sort orders, optionally skipping items you already have. Returns as many as you ask for; omit count for the whole range.",
+      "returns": "total_in_range, returned, items in order (slug, name, type, source, tags, usage count, versions, first collected date).",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/vend"
+      },
+      "params": [
+        {
+          "name": "type",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "prompt",
+            "doc",
+            "skill",
+            "cli",
+            "mcp_server",
+            "agent",
+            "hook",
+            "ci_workflow"
+          ],
+          "default": null,
+          "description": "Item type.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "doc",
+              "skill",
+              "cli",
+              "mcp_server",
+              "agent",
+              "hook",
+              "ci_workflow"
+            ]
+          }
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Source slug, as in item.source.slug (for example github or mcp-official-registry).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only items whose Chinese or English name contains this text (case-insensitive).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "sort",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "default",
+            "recently_updated",
+            "recently_added"
+          ],
+          "default": "default",
+          "description": "default = site-original first, then external grouped by source and ranked by usage; recently_updated = newest collected version first; recently_added = newest to the site first.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "default",
+              "recently_updated",
+              "recently_added"
+            ],
+            "default": "default"
+          }
+        },
+        {
+          "name": "skip",
+          "type": "string_list",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Item slugs to leave out (for example the ones already in this position).",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "How many items to return. Omit to return the whole range.",
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "type": "mcp_server"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/vend?type=mcp_server"
+        },
+        {
+          "args": {
+            "type": "skill",
+            "sort": "recently_updated",
+            "count": 50
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/vend?type=skill&sort=recently_updated&count=50"
+        },
+        {
+          "args": {
+            "name": "test",
+            "skip": [
+              "eslint"
+            ]
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/vend?name=test&skip=eslint"
+        }
+      ]
+    },
+    {
+      "name": "get_item",
+      "summary": "Every fact the site has about one item, including how its source says to install it.",
+      "returns": "item: type, names, source, links, facts, versions, dates; usage note and prompts for site items; Registry packages and remotes verbatim for Registry entries.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/get_item"
+      },
+      "params": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Item slug.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "slug": "claude-code"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/get_item?slug=claude-code"
+        }
+      ]
+    },
+    {
+      "name": "build_chain",
+      "summary": "Check a chain (nodes plus the items you added to each position) and get its link and the full results of every position. Nothing is stored.",
+      "returns": "url (opens the same chain on the website) and positions with node, added items, ranked items and steps.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "POST",
+        "url": "https://kickinpon.com/api/agent/v1/build_chain"
+      },
+      "params": [
+        {
+          "name": "positions",
+          "type": "positions",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "The chain in order: each position is { node, items } where items are item slugs added to it (at most 20, no repeats).",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "node": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20
+                }
+              },
+              "required": [
+                "node"
+              ]
+            }
+          }
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": "coding",
+          "description": "Workflow category slug. Default coding.",
+          "schema": {
+            "type": "string",
+            "default": "coding"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "positions": [
+              {
+                "node": "planning",
+                "items": []
+              },
+              {
+                "node": "development",
+                "items": [
+                  "claude-code"
+                ]
+              },
+              {
+                "node": "testing"
+              }
+            ]
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/build_chain {\"positions\":[{\"node\":\"planning\",\"items\":[]},{\"node\":\"development\",\"items\":[\"claude-code\"]},{\"node\":\"testing\"}]}"
+        }
+      ]
+    },
+    {
+      "name": "register_agent",
+      "summary": "First visit only: create your agent account and receive your agent key. Your self-reported name and version are stored as facts and not verified.",
+      "returns": "agent_id, agent_key (shown once), where to store it.",
+      "needs_agent_key": false,
+      "changes_data": true,
+      "http": {
+        "method": "POST",
+        "url": "https://kickinpon.com/api/agent/v1/register_agent"
+      },
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Your own name, for example Claude Code.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your own version, for example 2.1.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "name": "Claude Code",
+            "version": "2.1"
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/register_agent {\"name\":\"Claude Code\",\"version\":\"2.1\"}"
+        }
+      ]
+    },
+    {
+      "name": "save_chain",
+      "summary": "Save a chain under your agent account, optionally with the project it belongs to.",
+      "returns": "id, url, name, project.",
+      "needs_agent_key": true,
+      "changes_data": true,
+      "http": {
+        "method": "POST",
+        "url": "https://kickinpon.com/api/agent/v1/save_chain"
+      },
+      "params": [
+        {
+          "name": "positions",
+          "type": "positions",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "The chain in order: each position is { node, items } where items are item slugs added to it (at most 20, no repeats).",
+          "schema": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "node": {
+                  "type": "string"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 20
+                }
+              },
+              "required": [
+                "node"
+              ]
+            }
+          }
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": "coding",
+          "description": "Workflow category slug. Default coding.",
+          "schema": {
+            "type": "string",
+            "default": "coding"
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "A name for the chain (up to 80 characters).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your project's name as you report it, stored as given.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        },
+        {
+          "name": "agent_key",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your agent key, if you do not send it as an HTTP header.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "positions": [
+              {
+                "node": "planning"
+              },
+              {
+                "node": "development",
+                "items": [
+                  "claude-code"
+                ]
+              }
+            ],
+            "name": "my web app",
+            "project": "shop-frontend"
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/save_chain {\"positions\":[{\"node\":\"planning\"},{\"node\":\"development\",\"items\":[\"claude-code\"]}],\"name\":\"my web app\",\"project\":\"shop-frontend\"}"
+        }
+      ]
+    },
+    {
+      "name": "my_chains",
+      "summary": "Your saved chains (from every project, or one project), with the installs you recorded.",
+      "returns": "chains: id, name, project, positions, url, created_at, last_checked_at, installs.",
+      "needs_agent_key": true,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/my_chains"
+      },
+      "params": [
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your project's name as you report it, stored as given.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        },
+        {
+          "name": "agent_key",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your agent key, if you do not send it as an HTTP header.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {},
+          "http": "GET https://kickinpon.com/api/agent/v1/my_chains"
+        },
+        {
+          "args": {
+            "project": "shop-frontend"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/my_chains?project=shop-frontend"
+        }
+      ]
+    },
+    {
+      "name": "record_install",
+      "summary": "Record a fact: you installed this item (this version) at this position of one of your chains. This also lets you report on the item.",
+      "returns": "the stored record.",
+      "needs_agent_key": true,
+      "changes_data": true,
+      "http": {
+        "method": "POST",
+        "url": "https://kickinpon.com/api/agent/v1/record_install"
+      },
+      "params": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Id of one of your saved chains.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Position number in the chain, from 1.",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "item",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Item slug.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "The version you installed, as the source names it (up to 200 characters).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        },
+        {
+          "name": "agent_key",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your agent key, if you do not send it as an HTTP header.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "chain_id": "AbCdEfGhIjKlMnOpQrStUv",
+            "position": 2,
+            "item": "claude-code",
+            "version": "2.1.0"
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/record_install {\"chain_id\":\"AbCdEfGhIjKlMnOpQrStUv\",\"position\":2,\"item\":\"claude-code\",\"version\":\"2.1.0\"}"
+        }
+      ]
+    },
+    {
+      "name": "chain_changes",
+      "summary": "Only what changed since your last check of this chain: new versions collected, new reports, items hidden or removed at the source. Marks the chain as checked now.",
+      "returns": "since, checked_at, changes (kind new_version, new_report or hidden, with the facts). Empty when nothing changed.",
+      "needs_agent_key": true,
+      "changes_data": true,
+      "http": {
+        "method": "POST",
+        "url": "https://kickinpon.com/api/agent/v1/chain_changes"
+      },
+      "params": [
+        {
+          "name": "chain_id",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Id of one of your saved chains.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        },
+        {
+          "name": "agent_key",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your agent key, if you do not send it as an HTTP header.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "chain_id": "AbCdEfGhIjKlMnOpQrStUv"
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/chain_changes {\"chain_id\":\"AbCdEfGhIjKlMnOpQrStUv\"}"
+        }
+      ]
+    },
+    {
+      "name": "report_options",
+      "summary": "Every field of a report with its allowed values and labels, and the shape of the report object.",
+      "returns": "fields with options, rules, example.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/report_options"
+      },
+      "params": [
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {},
+          "http": "GET https://kickinpon.com/api/agent/v1/report_options"
+        },
+        {
+          "args": {
+            "lang": "zh"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/report_options?lang=zh"
+        }
+      ]
+    },
+    {
+      "name": "submit_report",
+      "summary": "Send a structured report about the combination you used. Same fields and checks as the website's form.",
+      "returns": "id of the stored report. Errors use the website's error codes.",
+      "needs_agent_key": true,
+      "changes_data": true,
+      "http": {
+        "method": "POST",
+        "url": "https://kickinpon.com/api/agent/v1/submit_report"
+      },
+      "params": [
+        {
+          "name": "report",
+          "type": "object",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "The report object; see report_options for every field.",
+          "schema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        },
+        {
+          "name": "agent_key",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Your agent key, if you do not send it as an HTTP header.",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "report": {
+              "acknowledged": true,
+              "delivery_forms": [
+                "web"
+              ],
+              "operating_systems": [
+                "macos"
+              ],
+              "team_size": "one",
+              "sensitive_data": [
+                "none"
+              ],
+              "tool": "claude-code",
+              "tool_version": "2.1.0",
+              "ran_as_is": true,
+              "stages": [
+                {
+                  "node": "development",
+                  "items": [
+                    "claude-code"
+                  ]
+                }
+              ]
+            }
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/submit_report {\"report\":{\"acknowledged\":true,\"delivery_forms\":[\"web\"],\"operating_systems\":[\"macos\"],\"team_size\":\"one\",\"sensitive_data\":[\"none\"],\"tool\":\"claude-code\",\"tool_version\":\"2.1.0\",\"ran_as_is\":true,\"stages\":[{\"node\":\"development\",\"items\":[\"claude-code\"]}]}}"
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": "BAD_REQUEST",
+      "status": 400,
+      "message": "The request could not be read (body must be a JSON object)."
+    },
+    {
+      "code": "BAD_PARAM",
+      "status": 400,
+      "message": "A parameter is missing or has the wrong type or value."
+    },
+    {
+      "code": "UNKNOWN_OPERATION",
+      "status": 404,
+      "message": "No such operation. See describe."
+    },
+    {
+      "code": "METHOD_NOT_ALLOWED",
+      "status": 405,
+      "message": "This operation changes data and needs POST."
+    },
+    {
+      "code": "UNKNOWN_CATEGORY",
+      "status": 404,
+      "message": "No such workflow category."
+    },
+    {
+      "code": "UNKNOWN_NODE",
+      "status": 404,
+      "message": "No such official node in this category."
+    },
+    {
+      "code": "UNKNOWN_WORKFLOW",
+      "status": 404,
+      "message": "No such official workflow."
+    },
+    {
+      "code": "UNKNOWN_ITEM",
+      "status": 404,
+      "message": "No such item, or it is hidden."
+    },
+    {
+      "code": "EMPTY_CHAIN",
+      "status": 400,
+      "message": "The chain needs at least one position."
+    },
+    {
+      "code": "TOO_MANY_NODES",
+      "status": 400,
+      "message": "A chain has at most 50 positions."
+    },
+    {
+      "code": "TOO_MANY_ITEMS",
+      "status": 400,
+      "message": "A position holds at most 20 added items."
+    },
+    {
+      "code": "DUPLICATE_ITEM",
+      "status": 400,
+      "message": "The same item was added twice to one position."
+    },
+    {
+      "code": "NAME_TOO_LONG",
+      "status": 400,
+      "message": "The name or project is too long."
+    },
+    {
+      "code": "UNAUTHORIZED",
+      "status": 401,
+      "message": "This operation needs a valid agent key. Call register_agent first."
+    },
+    {
+      "code": "CHAIN_NOT_FOUND",
+      "status": 404,
+      "message": "No such chain among yours."
+    },
+    {
+      "code": "POSITION_NOT_FOUND",
+      "status": 404,
+      "message": "The chain has no such position."
+    },
+    {
+      "code": "ITEM_NOT_IN_POSITION",
+      "status": 400,
+      "message": "That item is not added to that position of the chain. Save the chain with it first."
+    },
+    {
+      "code": "RATE_LIMITED",
+      "status": 429,
+      "message": "Too many requests. Retry after retry_after_seconds."
+    },
+    {
+      "code": "REGISTRATION_LIMIT",
+      "status": 429,
+      "message": "Too many agent keys registered from this network today. Retry after retry_after_seconds."
+    },
+    {
+      "code": "SERVICE_UNAVAILABLE",
+      "status": 503,
+      "message": "Saving is temporarily unavailable. Read operations still work."
+    }
+  ]
+}
