@@ -1,0 +1,49 @@
+# Checks for the kickinpon skill (Kick-inPon Incrementslist INC-11, S1-S8, and the DoD items that apply here).
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1" # weekly, Monday 04:00 UTC: catch API changes on kickinpon.com
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: "D1 npm ci"
+        run: npm ci
+      - name: "D2 npm test (S1, S2, S3, S6, S7, S8)"
+        run: npm test
+      - name: "D3 npm run check"
+        run: npm run check
+      - name: "D5 no ignored files committed"
+        run: test -z "$(git ls-files -ci --exclude-standard)"
+      - name: "D7 npm run check:vendors"
+        run: npm run check:vendors
+      - name: "S4 the skills CLI finds the skill"
+        env:
+          DISABLE_TELEMETRY: "1"
+          DO_NOT_TRACK: "1"
+        run: |
+          npx -y skills@1.10.1 add ./ --list 2>&1 | tee skills-list.txt
+          grep -q kickinpon skills-list.txt
+
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: "S5 npm run check:live (read-only, against kickinpon.com)"
+        run: npm run check:live

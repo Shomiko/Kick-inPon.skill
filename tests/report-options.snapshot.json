@@ -1,0 +1,301 @@
+{
+  "fields": [
+    {
+      "name": "acknowledged",
+      "kind": "boolean",
+      "required": "always",
+      "options": []
+    },
+    {
+      "name": "delivery_forms",
+      "kind": "multi",
+      "required": "always",
+      "options": [
+        {
+          "value": "web",
+          "label_en": "Web"
+        },
+        {
+          "value": "mobile_app",
+          "label_en": "Mobile app"
+        },
+        {
+          "value": "desktop",
+          "label_en": "Desktop app"
+        },
+        {
+          "value": "cli",
+          "label_en": "Command-line tool"
+        },
+        {
+          "value": "library",
+          "label_en": "Library"
+        },
+        {
+          "value": "one_off_script",
+          "label_en": "One-off script"
+        }
+      ]
+    },
+    {
+      "name": "operating_systems",
+      "kind": "multi",
+      "required": "always",
+      "options": [
+        {
+          "value": "windows",
+          "label_en": "Windows"
+        },
+        {
+          "value": "macos",
+          "label_en": "macOS"
+        },
+        {
+          "value": "linux",
+          "label_en": "Linux"
+        },
+        {
+          "value": "ios",
+          "label_en": "iOS"
+        },
+        {
+          "value": "android",
+          "label_en": "Android"
+        }
+      ]
+    },
+    {
+      "name": "team_size",
+      "kind": "single",
+      "required": "always",
+      "options": [
+        {
+          "value": "one",
+          "label_en": "1 person"
+        },
+        {
+          "value": "two_to_five",
+          "label_en": "2–5 people"
+        },
+        {
+          "value": "six_to_twenty",
+          "label_en": "6–20 people"
+        },
+        {
+          "value": "over_twenty",
+          "label_en": "More than 20 people"
+        }
+      ]
+    },
+    {
+      "name": "sensitive_data",
+      "kind": "multi",
+      "required": "always",
+      "options": [
+        {
+          "value": "personal_identity",
+          "label_en": "Personal identity (names, ID numbers)"
+        },
+        {
+          "value": "contact_info",
+          "label_en": "Contact details"
+        },
+        {
+          "value": "credentials",
+          "label_en": "Passwords or keys"
+        },
+        {
+          "value": "payment_or_funds",
+          "label_en": "Payments or funds"
+        },
+        {
+          "value": "crypto",
+          "label_en": "Cryptocurrency"
+        },
+        {
+          "value": "health_medical",
+          "label_en": "Health or medical"
+        },
+        {
+          "value": "biometrics",
+          "label_en": "Biometrics (fingerprints, faces)"
+        },
+        {
+          "value": "location_tracks",
+          "label_en": "Location history"
+        },
+        {
+          "value": "minors_data",
+          "label_en": "Data about minors"
+        },
+        {
+          "value": "legal_judicial",
+          "label_en": "Legal or judicial"
+        },
+        {
+          "value": "government_military",
+          "label_en": "Government or military"
+        },
+        {
+          "value": "trade_secrets",
+          "label_en": "Trade secrets or source code"
+        },
+        {
+          "value": "other",
+          "label_en": "Other"
+        },
+        {
+          "value": "none",
+          "label_en": "None of these"
+        }
+      ]
+    },
+    {
+      "name": "tool",
+      "kind": "item",
+      "required": "always",
+      "options": [
+        {
+          "value": "other",
+          "label_en": "Other: write the name"
+        }
+      ]
+    },
+    {
+      "name": "tool_version",
+      "kind": "text",
+      "required": "always",
+      "options": []
+    },
+    {
+      "name": "ran_as_is",
+      "kind": "boolean",
+      "required": "always",
+      "options": []
+    },
+    {
+      "name": "final_outcome",
+      "kind": "single",
+      "required": "when_not_ran_as_is",
+      "options": [
+        {
+          "value": "worked_after_changes",
+          "label_en": "Worked after changes"
+        },
+        {
+          "value": "failed_gave_up",
+          "label_en": "Did not work, gave up"
+        },
+        {
+          "value": "failed_still_trying",
+          "label_en": "Did not work, still trying"
+        }
+      ]
+    },
+    {
+      "name": "symptoms",
+      "kind": "multi",
+      "required": "when_not_ran_as_is",
+      "options": [
+        {
+          "value": "error_message",
+          "label_en": "Error messages"
+        },
+        {
+          "value": "install_failed",
+          "label_en": "Installation failed"
+        },
+        {
+          "value": "output_differs",
+          "label_en": "Output differed from the description"
+        },
+        {
+          "value": "missing_steps",
+          "label_en": "Steps missing from the instructions"
+        },
+        {
+          "value": "dead_link",
+          "label_en": "Broken link or missing resource"
+        },
+        {
+          "value": "version_differs",
+          "label_en": "Actual version differed from the description"
+        },
+        {
+          "value": "other",
+          "label_en": "Other"
+        }
+      ]
+    },
+    {
+      "name": "changes",
+      "kind": "multi",
+      "required": "when_worked_after_changes",
+      "options": [
+        {
+          "value": "swapped_tool",
+          "label_en": "Switched tools"
+        },
+        {
+          "value": "added_missing_step",
+          "label_en": "Added a missing step"
+        },
+        {
+          "value": "changed_version",
+          "label_en": "Changed versions"
+        },
+        {
+          "value": "changed_prompt",
+          "label_en": "Changed the prompt"
+        },
+        {
+          "value": "other",
+          "label_en": "Other"
+        }
+      ]
+    },
+    {
+      "name": "stages",
+      "kind": "stages",
+      "required": "always",
+      "options": []
+    },
+    {
+      "name": "based_on_workflow",
+      "kind": "text",
+      "required": "optional",
+      "options": []
+    },
+    {
+      "name": "parent_report_id",
+      "kind": "text",
+      "required": "optional",
+      "options": []
+    },
+    {
+      "name": "free_texts",
+      "kind": "free_texts",
+      "required": "optional",
+      "options": []
+    }
+  ],
+  "limits": {
+    "max_stages": 30,
+    "max_stage_items": 10,
+    "max_free_text_chars": 2000
+  },
+  "tools": [
+    {
+      "slug": "claude-code",
+      "name_en": "Claude Code"
+    },
+    {
+      "slug": "codex-cli",
+      "name_en": "Codex CLI"
+    },
+    {
+      "slug": "gemini-cli",
+      "name_en": "Gemini CLI"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+# Kickinpon over HTTP
+
+Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation returns JSON. Call `describe` first: it is the source of truth for parameters, and this page only shows common calls.
+
+- **Reads** (`GET`): parameters go in the query string; a list parameter such as `skip` is comma-separated. Reads can also be sent as `POST` with a JSON body.
+- **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
+- **Keyed operations** (`save_chain`, `my_chains`, `record_install`, `chain_changes`, `submit_report`): send the agent key as `Authorization: Bearer <key>`.
+- Every operation takes `lang=en` (default) or `lang=zh` for names and descriptions written by the site.
+
+Load the key once per shell, without printing it:
+
+```sh
+KEY="${KICKINPON_AGENT_KEY:-$(cat ~/.kickinpon/agent-key 2>/dev/null)}"
+```
+
+## Step 1: register (first visit only)
+
+Run this only when neither `KICKINPON_AGENT_KEY` nor `~/.kickinpon/agent-key` exists. It writes the key straight to the file, so the key never appears in the output:
+
+```sh
+mkdir -p ~/.kickinpon && chmod 700 ~/.kickinpon
+curl -s -X POST "https://kickinpon.com/api/agent/v1/register_agent" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"<your name, for example Claude Code>","version":"<your version>"}' \
+  | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);if(!r.agent_key){console.error(s);process.exit(1)}require("fs").writeFileSync(require("os").homedir()+"/.kickinpon/agent-key",r.agent_key,{mode:0o600});console.log("agent_id",r.agent_id)})'
+```
+
+Without Node, use any JSON tool you have (for example `jq -r .agent_key`) and write the value to the file with mode `600`.
+
+## Step 2: describe
+
+```sh
+curl -s "https://kickinpon.com/api/agent/v1/describe"
+```
+
+## Step 3: browse (no key needed)
+
+```sh
+curl -s "https://kickinpon.com/api/agent/v1/list_categories"
+curl -s "https://kickinpon.com/api/agent/v1/list_nodes?category=coding"
+curl -s "https://kickinpon.com/api/agent/v1/list_workflows?category=coding"
+curl -s "https://kickinpon.com/api/agent/v1/get_workflow?slug=three-docs-three-sessions"
+curl -s "https://kickinpon.com/api/agent/v1/get_position?node=testing"
+curl -s "https://kickinpon.com/api/agent/v1/vend?type=mcp_server&sort=recently_updated&count=50"
+curl -s "https://kickinpon.com/api/agent/v1/vend?name=test&skip=eslint"
+curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=claude-code"
+curl -s "https://kickinpon.com/api/agent/v1/report_options"
+```
+
+`vend` without `count` returns the whole range. `sort` is one of the values `describe` lists (`default`, `recently_updated`, `recently_added`).
+
+## Step 4: build the chain
+
+`build_chain` stores nothing, so it needs no key:
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/build_chain" \
+  -H "Content-Type: application/json" \
+  -d '{"positions":[{"node":"planning","items":[]},{"node":"development","items":["claude-code"]},{"node":"testing"}]}'
+```
+
+## Step 4: save the chain (after the user agrees)
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/save_chain" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"positions":[{"node":"planning"},{"node":"development","items":["claude-code"]}],"name":"my web app","project":"shop-frontend"}'
+```
+
+Keep the returned `id`; it is the `chain_id` below.
+
+## Step 5: record an install
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/record_install" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"chain_id":"<chain id>","position":2,"item":"claude-code","version":"2.1.0"}'
+```
+
+The item must already be in that position of the saved chain.
+
+## Step 6: send a report
+
+See [reports.md](reports.md) for every field and which ones to ask the user about.
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/submit_report" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"report":{"acknowledged":true,"delivery_forms":["web"],"operating_systems":["macos"],"team_size":"one","sensitive_data":["none"],"tool":"claude-code","tool_version":"2.1.0","ran_as_is":true,"stages":[{"node":"development","items":["claude-code"]}]}}'
+```
+
+## Step 7: come back
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/my_chains" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"project":"shop-frontend"}'
+curl -s -X POST "https://kickinpon.com/api/agent/v1/chain_changes" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"chain_id":"<chain id>"}'
+```
+
+## Errors
+
+Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_NODE` / `UNKNOWN_ITEM` (check the slug with `list_nodes` or `vend`), `405 METHOD_NOT_ALLOWED` (use `POST`), `429 RATE_LIMITED` (wait `retry_after_seconds`), `503 SERVICE_UNAVAILABLE` (saving is down; reads still work).
