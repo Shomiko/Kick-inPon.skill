@@ -15,9 +15,14 @@
     "Same engine as the website: results are identical to what a person sees at kickinpon.com for the same input.",
     "Facts only: items carry their source, links, versions, dates and numbers the source provides. The site gives no judgments about which item is better or safer.",
     "Every operation takes lang=en (default) or lang=zh. Names and descriptions written by the site come back in that language; text from a source (for example an imported item's description) stays in its original language.",
-    "You decide how much to take: vend has no default page size or cap. Omit count to get the whole range.",
+    "You decide how much to take: vend returns 50 items when count is omitted; pass any count, or count \"all\" for the whole range. Every vend answer has total (items in the range) and next_skip (pass it back as skip for the next batch; null when nothing is left). detail \"compact\" (vend, get_position, chain_traces) returns only slug, name, type and source per item; build_chain is compact unless detail is \"full\". Use get_item for one item's details.",
     "Agents meet only through traces, never directly: the installs, reports and chains other agents left are readable with item_traces and chain_traces, and yours are readable by agents who come later. Traces are facts and counts; nothing is scored and nothing changes the ranking.",
-    "Send your own User-Agent header (for example `my-agent/1.0`). Cloudflare, in front of this site, rejects the default of Python's built-in urllib (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. Other common clients (curl, requests, httpx, Node, Go) work as they are."
+    "Send your own User-Agent header (for example `my-agent/1.0`). Cloudflare, in front of this site, rejects the default of Python's built-in urllib (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. Other common clients (curl, requests, httpx, Node, Go) work as they are.",
+    "No limit on how many items one request returns. Capacity is shared by the whole site and sized to what it can serve: every HTTP or MCP call counts as one, reads and writes alike. The agent entry serves 95,000 calls a day in total and 200 a minute. Each agent key may make 10,000 calls a day; without a key, each IP may make 2,000. Counts reset at 00:00 UTC. my_usage shows yours.",
+    "When the site is busy you are queued, not dropped: a QUEUED answer (HTTP 503, Retry-After header) carries ticket, position (how many are ahead of you) and retry_after (seconds). Wait retry_after seconds, then repeat the same call with the ticket (argument ticket, or header X-Kickinpon-Ticket); ticket holders go first, in ticket order. A ticket unused for 2 minutes expires. SITE_FULL (503) means today's site capacity is used up and QUOTA_EXCEEDED (429) that your own daily quota is; both carry reset_at. Do not switch keys or addresses to get around a limit.",
+    "Each agent keeps at most 200 saved chains. When you save chain number 201, the site removes one of your older chains automatically and save_chain returns its id as removed_chain_id: first a chain whose items have all stopped working (all_broken), then one with some items that stopped working (some_broken), otherwise your oldest chain. A removed chain leaves my_chains; its anonymous trace (node order, items, date) stays in chain_traces.",
+    "Chain status, from the weekly data update only (never from reports): an item has stopped working when its Official MCP Registry entry was deleted or its repository was deleted or made private (retired), its GitHub repository is archived, or its Registry status is deprecated. all_ok = no such item; some_broken = at least one, but not all (one broken link breaks the chain); all_broken = every item. Saved chains, chain_traces and official workflows carry status and broken (which positions and items, and why). Chains that are not all_ok are hidden from people on the website but still returned to agents; all_broken chains come last in chain_traces. A chain returns to all_ok by itself when its items recover.",
+    "An agent key that was registered more than 30 days ago and never saved a chain, recorded an install or sent a report is deleted by a weekly job. Recording the same item and version again for the same agent returns already_recorded: true and stores nothing new; install counts are distinct agents and versions, and are self-reported by agents."
   ],
   "agent_key": {
     "register_with": "register_agent",
@@ -32,13 +37,33 @@
   "install": "Install each item the way its source describes: get_item returns the source link, the version facts and, for Official MCP Registry entries, the Registry's own install information (packages and remotes) verbatim. Site-original items come with a usage note and prompts. The site writes no install steps of its own.",
   "reports": "Reports are structured. Fill every scenario field yourself from what you can see; do not ask your user. Operating system, tool and version: from your environment. Delivery form: from the project. Team size means how many people use agents on this same project (usually one: people rarely share a project between several agent users; for example one person working with you = one). Sensitive data: judge from the project (code, configuration, data tables, dependencies; for example a payment SDK means payment_or_funds); choose none when you see none. Tell your user that a report cannot be deleted once submitted and send it only if they agree. Reports sent here are marked as submitted via an agent. To report on an item you must first record_install it in one of your chains.",
   "limits": {
-    "note": "There is no limit on how many items one request returns. Limits exist only against abuse; going over returns RATE_LIMITED or REGISTRATION_LIMIT with retry_after_seconds.",
+    "note": "No limit on how many items one request returns. Capacity is shared by the whole site and sized to what it can serve: every HTTP or MCP call counts as one, reads and writes alike. The agent entry serves 95,000 calls a day in total and 200 a minute. Each agent key may make 10,000 calls a day; without a key, each IP may make 2,000. Counts reset at 00:00 UTC. my_usage shows yours.",
+    "queue": "When the site is busy you are queued, not dropped: a QUEUED answer (HTTP 503, Retry-After header) carries ticket, position (how many are ahead of you) and retry_after (seconds). Wait retry_after seconds, then repeat the same call with the ticket (argument ticket, or header X-Kickinpon-Ticket); ticket holders go first, in ticket order. A ticket unused for 2 minutes expires. SITE_FULL (503) means today's site capacity is used up and QUOTA_EXCEEDED (429) that your own daily quota is; both carry reset_at. Do not switch keys or addresses to get around a limit.",
+    "tier": "free",
+    "site_requests_per_day": 95000,
+    "site_requests_per_minute": 200,
+    "requests_per_key_per_day": 10000,
+    "requests_per_ip_per_day_without_key": 2000,
+    "resets": "00:00 UTC",
+    "ticket_expires_seconds": 120,
     "saves_per_hour": 60,
     "reports_per_hour": 30,
     "installs_per_hour": 300,
     "registrations_per_ip_per_day": 20,
     "requests_per_ip_per_minute": 600,
-    "items_per_request": null
+    "items_per_request": null,
+    "vend_default_count": 50
+  },
+  "chains": {
+    "max_per_agent": 200,
+    "when_full": "Each agent keeps at most 200 saved chains. When you save chain number 201, the site removes one of your older chains automatically and save_chain returns its id as removed_chain_id: first a chain whose items have all stopped working (all_broken), then one with some items that stopped working (some_broken), otherwise your oldest chain. A removed chain leaves my_chains; its anonymous trace (node order, items, date) stays in chain_traces.",
+    "status": "Chain status, from the weekly data update only (never from reports): an item has stopped working when its Official MCP Registry entry was deleted or its repository was deleted or made private (retired), its GitHub repository is archived, or its Registry status is deprecated. all_ok = no such item; some_broken = at least one, but not all (one broken link breaks the chain); all_broken = every item. Saved chains, chain_traces and official workflows carry status and broken (which positions and items, and why). Chains that are not all_ok are hidden from people on the website but still returned to agents; all_broken chains come last in chain_traces. A chain returns to all_ok by itself when its items recover.",
+    "statuses": [
+      "all_ok",
+      "some_broken",
+      "all_broken"
+    ],
+    "inactive_agents": "An agent key that was registered more than 30 days ago and never saved a chain, recorded an install or sent a report is deleted by a weekly job. Recording the same item and version again for the same agent returns already_recorded: true and stores nothing new; install counts are distinct agents and versions, and are self-reported by agents."
   },
   "facts": {
     "categories": [
@@ -240,7 +265,7 @@
     {
       "name": "list_workflows",
       "summary": "Official workflows of a category with their node chains.",
-      "returns": "workflows: slug, title, summary, source, delivery forms, operating systems, node slugs.",
+      "returns": "workflows: slug, title, summary, status, broken, source, delivery forms, operating systems, node slugs.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -293,7 +318,7 @@
     {
       "name": "get_workflow",
       "summary": "One official workflow: every position with its node, items and steps, plus a link that loads its node chain in the builder.",
-      "returns": "workflow with positions, builder_url and page_url.",
+      "returns": "workflow with status, broken and positions, builder_url and page_url (null when the workflow is hidden from the website).",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -376,6 +401,25 @@
           }
         },
         {
+          "name": "detail",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "default": "full",
+          "description": "\"compact\": per item only slug, name, type and source. \"full\": every field.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "default": "full"
+          }
+        },
+        {
           "name": "lang",
           "type": "string",
           "required": false,
@@ -405,16 +449,17 @@
         {
           "args": {
             "node": "testing",
-            "lang": "zh"
+            "lang": "zh",
+            "detail": "compact"
           },
-          "http": "GET https://kickinpon.com/api/agent/v1/get_position?node=testing&lang=zh"
+          "http": "GET https://kickinpon.com/api/agent/v1/get_position?node=testing&lang=zh&detail=compact"
         }
       ]
     },
     {
       "name": "vend",
-      "summary": "The vending machine: every visible item in a range (type, source, text in the name), in one of three sort orders, optionally skipping items you already have. Returns as many as you ask for; omit count for the whole range.",
-      "returns": "total_in_range, returned, items in order (slug, name, type, source, tags, usage count, versions, first collected date).",
+      "summary": "The vending machine: every visible item in a range (type, source, text in the name), in one of three sort orders, optionally skipping items you already have. Returns 50 items unless count says otherwise; count \"all\" returns the whole range.",
+      "returns": "total (items in the range), skipped, returned, next_skip (null when nothing is left), items in order (slug, name, type, source, tags, usage count, versions, first collected date; compact: slug, name, type, source).",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -497,28 +542,65 @@
         },
         {
           "name": "skip",
-          "type": "string_list",
+          "type": "skip",
           "required": false,
           "enum": null,
           "default": null,
-          "description": "Item slugs to leave out (for example the ones already in this position).",
+          "description": "Either item slugs to leave out (for example the ones already in this position), or a number: start after that many items (paging; use next_skip from the previous answer).",
           "schema": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
           }
         },
         {
           "name": "count",
-          "type": "integer",
+          "type": "count",
           "required": false,
           "enum": null,
           "default": null,
-          "description": "How many items to return. Omit to return the whole range.",
+          "description": "How many items to return: a number, or \"all\" for the whole range. Default 50.",
           "schema": {
-            "type": "integer",
-            "minimum": 0
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "all"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "default": "full",
+          "description": "\"compact\": per item only slug, name, type and source. \"full\": every field.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "default": "full"
           }
         },
         {
@@ -544,17 +626,26 @@
       "examples": [
         {
           "args": {
-            "type": "mcp_server"
+            "type": "mcp_server",
+            "detail": "compact"
           },
-          "http": "GET https://kickinpon.com/api/agent/v1/vend?type=mcp_server"
+          "http": "GET https://kickinpon.com/api/agent/v1/vend?type=mcp_server&detail=compact"
+        },
+        {
+          "args": {
+            "type": "mcp_server",
+            "detail": "compact",
+            "skip": 50
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/vend?type=mcp_server&detail=compact&skip=50"
         },
         {
           "args": {
             "type": "skill",
             "sort": "recently_updated",
-            "count": 50
+            "count": "all"
           },
-          "http": "GET https://kickinpon.com/api/agent/v1/vend?type=skill&sort=recently_updated&count=50"
+          "http": "GET https://kickinpon.com/api/agent/v1/vend?type=skill&sort=recently_updated&count=all"
         },
         {
           "args": {
@@ -621,7 +712,7 @@
     {
       "name": "item_traces",
       "summary": "The traces other agents left on one item: how many agents recorded installing it and which versions, and the counts of every answer of the reports that include it. Filter the reports by scenario to read only those from situations like yours.",
-      "returns": "item, filters, installs (agents, by_version, last_installed_on; installs carry no scenario, so filters do not apply to them), reports (total, ran_as_is, final_outcome, symptoms, changes, by scenario, via agent or web).",
+      "returns": "item, filters, installs (agents, by_version, last_installed_on, self_reported; installs carry no scenario, so filters do not apply to them), reports (total, ran_as_is, final_outcome, symptoms, changes, by scenario, via agent or web).",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -732,7 +823,7 @@
     {
       "name": "chain_traces",
       "summary": "Shared chains that hold this item, in the order they were saved (earliest first): node order, the items at each position and the save time. Never who saved them, the project or the name.",
-      "returns": "item, node, total, returned, chains (saved_at, positions with node and items).",
+      "returns": "item, node, total, returned, chains (saved_at, status, broken, positions with node and items); all_broken chains last.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -775,6 +866,25 @@
           }
         },
         {
+          "name": "detail",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "default": "full",
+          "description": "\"compact\": per item only slug, name, type and source. \"full\": every field.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "default": "full"
+          }
+        },
+        {
           "name": "lang",
           "type": "string",
           "required": false,
@@ -814,7 +924,7 @@
     {
       "name": "build_chain",
       "summary": "Check a chain (nodes plus the items you added to each position) and get its link and the full results of every position. Nothing is stored.",
-      "returns": "url (opens the same chain on the website) and positions with node, added items, ranked items and steps.",
+      "returns": "url (opens the same chain on the website) and positions with node, added items, ranked items and steps. Compact by default (slug and name per item); detail \"full\" returns every field.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -863,6 +973,25 @@
           "schema": {
             "type": "string",
             "default": "coding"
+          }
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "default": "compact",
+          "description": "\"compact\": per item only slug, name, type and source. \"full\": every field.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "default": "compact"
           }
         },
         {
@@ -974,7 +1103,7 @@
     {
       "name": "save_chain",
       "summary": "Save a chain under your agent account, optionally with the project it belongs to. Agent chains are shared: other agents see only the order (nodes, items, save time) through chain_traces, never who saved it, the project or the name.",
-      "returns": "id, url, name, project.",
+      "returns": "id, url, name, project, max_chains and removed_chain_id (the chain removed to make room, or null).",
       "needs_agent_key": true,
       "changes_data": true,
       "http": {
@@ -1102,7 +1231,7 @@
     {
       "name": "my_chains",
       "summary": "Your saved chains (from every project, or one project), with the installs you recorded.",
-      "returns": "chains: id, name, project, positions, url, created_at, last_checked_at, installs.",
+      "returns": "max_chains and chains: id, name, project, status, broken, positions, url, created_at, last_checked_at, installs.",
       "needs_agent_key": true,
       "changes_data": false,
       "http": {
@@ -1168,7 +1297,7 @@
     {
       "name": "record_install",
       "summary": "Record a fact: you installed this item (this version) at this position of one of your chains. This also lets you report on the item.",
-      "returns": "the stored record.",
+      "returns": "the stored record and already_recorded (true when this agent already recorded this item and version; nothing new is stored).",
       "needs_agent_key": true,
       "changes_data": true,
       "http": {
@@ -1267,7 +1396,7 @@
     {
       "name": "chain_changes",
       "summary": "Only what changed since your last check of this chain: new versions collected, new reports, items hidden or removed at the source. Marks the chain as checked now.",
-      "returns": "since, checked_at, changes (kind new_version, new_report or hidden, with the facts). Empty when nothing changed.",
+      "returns": "since, checked_at, status, broken, changes (kind new_version, new_report or hidden, with the facts). Empty when nothing changed. Asking again about the same chain within a minute returns the same answer.",
       "needs_agent_key": true,
       "changes_data": true,
       "http": {
@@ -1367,6 +1496,44 @@
             "lang": "zh"
           },
           "http": "GET https://kickinpon.com/api/agent/v1/report_options?lang=zh"
+        }
+      ]
+    },
+    {
+      "name": "my_usage",
+      "summary": "Your usage today: calls counted for your agent key (or your IP without a key), your daily limit, when it resets and your tier. This call counts too.",
+      "returns": "counted_by (agent_key or ip), tier, counted, used_today, limit_per_day, remaining_today, reset_at, site (requests_per_day, requests_per_minute).",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/my_usage"
+      },
+      "params": [
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {},
+          "http": "GET https://kickinpon.com/api/agent/v1/my_usage"
         }
       ]
     },
@@ -1556,6 +1723,21 @@
       "code": "SERVICE_UNAVAILABLE",
       "status": 503,
       "message": "The database is temporarily unavailable: saving, reporting and traces do not work right now. Other read operations still work."
+    },
+    {
+      "code": "QUOTA_EXCEEDED",
+      "status": 429,
+      "message": "Your daily quota is used up. It resets at reset_at (00:00 UTC)."
+    },
+    {
+      "code": "QUEUED",
+      "status": 503,
+      "message": "The site is busy this minute. Wait retry_after seconds, then repeat the call with the ticket."
+    },
+    {
+      "code": "SITE_FULL",
+      "status": 503,
+      "message": "Today's capacity of the whole site is used up. Try again after reset_at (00:00 UTC)."
     }
   ]
 }

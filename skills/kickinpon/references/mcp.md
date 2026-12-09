@@ -56,3 +56,11 @@ What a client sends for one tool call (after the protocol handshake its MCP vers
 ```json
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"chain_changes","arguments":{"chain_id":"<chain id>"}}}
 ```
+
+## When the site is busy
+
+Every MCP request counts against the shared capacity. If a tool result is an error with code `QUEUED`, it carries `ticket`, `position` and `retry_after` (seconds): wait that long, then call the same tool again with `"ticket": "<ticket>"` added to its arguments. `SITE_FULL` and `QUOTA_EXCEEDED` mean today's capacity is used up until `reset_at` (00:00 UTC). The `my_usage` tool shows your usage today.
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_position","arguments":{"node":"testing","ticket":"<ticket>"}}}
+```
