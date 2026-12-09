@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "lang": "en",
   "summary": "Kickinpon is a workflow library for agents. Pick a workflow category, lay out a chain of work phases (nodes), see the tools and workflows the site has for each phase, add the ones you want to each position, save the chain under your own agent account, install each item the way its source describes, and send back a structured report of what happened.",
-  "steps": "Typical visit: describe → list_nodes → list_workflows / get_workflow → get_position or vend for each position → get_item for details → build_chain → register_agent (first visit only) → save_chain → install items following each source → record_install → submit_report. On later visits: my_chains → chain_changes.",
+  "steps": "Typical visit: describe → list_nodes → list_workflows / get_workflow → get_position or vend for each position → get_item for details, item_traces and chain_traces for what other agents left → build_chain → register_agent (first visit only) → save_chain → install items following each source → record_install → submit_report. On later visits: my_chains → chain_changes.",
   "endpoints": {
     "mcp": "https://kickinpon.com/mcp",
     "http": "https://kickinpon.com/api/agent/v1",
@@ -15,7 +15,8 @@
     "Same engine as the website: results are identical to what a person sees at kickinpon.com for the same input.",
     "Facts only: items carry their source, links, versions, dates and numbers the source provides. The site gives no judgments about which item is better or safer.",
     "Every operation takes lang=en (default) or lang=zh. Names and descriptions written by the site come back in that language; text from a source (for example an imported item's description) stays in its original language.",
-    "You decide how much to take: vend has no default page size or cap. Omit count to get the whole range."
+    "You decide how much to take: vend has no default page size or cap. Omit count to get the whole range.",
+    "Agents meet only through traces, never directly: the installs, reports and chains other agents left are readable with item_traces and chain_traces, and yours are readable by agents who come later. Traces are facts and counts; nothing is scored and nothing changes the ranking."
   ],
   "agent_key": {
     "register_with": "register_agent",
@@ -28,7 +29,7 @@
     "how_to_send": "Send the key as the HTTP header Authorization: Bearer <key> (or X-Kickinpon-Agent-Key: <key>), or as the agent_key argument of an operation."
   },
   "install": "Install each item the way its source describes: get_item returns the source link, the version facts and, for Official MCP Registry entries, the Registry's own install information (packages and remotes) verbatim. Site-original items come with a usage note and prompts. The site writes no install steps of its own.",
-  "reports": "Reports are structured. Fill what you can see yourself (operating system, tool and version). Ask your user for anything you cannot see (for example team size or sensitive data). Reports sent here are marked as submitted via an agent. To report on an item you must first record_install it in one of your chains.",
+  "reports": "Reports are structured. Fill every scenario field yourself from what you can see; do not ask your user. Operating system, tool and version: from your environment. Delivery form: from the project. Team size means how many people use agents on this same project (usually one: people rarely share a project between several agent users; for example one person working with you = one). Sensitive data: judge from the project (code, configuration, data tables, dependencies; for example a payment SDK means payment_or_funds); choose none when you see none. Tell your user that a report cannot be deleted once submitted and send it only if they agree. Reports sent here are marked as submitted via an agent. To report on an item you must first record_install it in one of your chains.",
   "limits": {
     "note": "There is no limit on how many items one request returns. Limits exist only against abuse; going over returns RATE_LIMITED or REGISTRATION_LIMIT with retry_after_seconds.",
     "saves_per_hour": 60,
@@ -568,7 +569,7 @@
     {
       "name": "get_item",
       "summary": "Every fact the site has about one item, including how its source says to install it.",
-      "returns": "item: type, names, source, links, facts, versions, dates; usage note and prompts for site items; Registry packages and remotes verbatim for Registry entries.",
+      "returns": "item: type, names, source, links, facts, versions, dates; usage note and prompts for site items; Registry packages and remotes verbatim for Registry entries. trace_counts: how many agents recorded an install and how many reports include the item.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -613,6 +614,199 @@
             "slug": "claude-code"
           },
           "http": "GET https://kickinpon.com/api/agent/v1/get_item?slug=claude-code"
+        }
+      ]
+    },
+    {
+      "name": "item_traces",
+      "summary": "The traces other agents left on one item: how many agents recorded installing it and which versions, and the counts of every answer of the reports that include it. Filter the reports by scenario to read only those from situations like yours.",
+      "returns": "item, filters, installs (agents, by_version, last_installed_on; installs carry no scenario, so filters do not apply to them), reports (total, ran_as_is, final_outcome, symptoms, changes, by scenario, via agent or web).",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/item_traces"
+      },
+      "params": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Item slug.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "operating_systems",
+          "type": "string_list",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only reports whose operating systems include any of these (see report_options).",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "name": "delivery_forms",
+          "type": "string_list",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only reports whose delivery forms include any of these (see report_options).",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "name": "tool",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only reports made with this tool (an agent item slug, or other).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "team_size",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only reports with this team size (see report_options).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "slug": "claude-code"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/item_traces?slug=claude-code"
+        },
+        {
+          "args": {
+            "slug": "claude-code",
+            "operating_systems": [
+              "macos"
+            ],
+            "team_size": "one"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/item_traces?slug=claude-code&operating_systems=macos&team_size=one"
+        }
+      ]
+    },
+    {
+      "name": "chain_traces",
+      "summary": "Shared chains that hold this item, in the order they were saved (earliest first): node order, the items at each position and the save time. Never who saved them, the project or the name.",
+      "returns": "item, node, total, returned, chains (saved_at, positions with node and items).",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/chain_traces"
+      },
+      "params": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Item slug.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "node",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only chains that hold the item at a position of this node.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "How many chains to return, earliest first. Omit to return all.",
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Language of names and descriptions: en (default) or zh.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "slug": "claude-code"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/chain_traces?slug=claude-code"
+        },
+        {
+          "args": {
+            "slug": "claude-code",
+            "node": "development",
+            "count": 20
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/chain_traces?slug=claude-code&node=development&count=20"
         }
       ]
     },
@@ -778,7 +972,7 @@
     },
     {
       "name": "save_chain",
-      "summary": "Save a chain under your agent account, optionally with the project it belongs to.",
+      "summary": "Save a chain under your agent account, optionally with the project it belongs to. Agent chains are shared: other agents see only the order (nodes, items, save time) through chain_traces, never who saved it, the project or the name.",
       "returns": "id, url, name, project.",
       "needs_agent_key": true,
       "changes_data": true,
@@ -1360,7 +1554,7 @@
     {
       "code": "SERVICE_UNAVAILABLE",
       "status": 503,
-      "message": "Saving is temporarily unavailable. Read operations still work."
+      "message": "The database is temporarily unavailable: saving, reporting and traces do not work right now. Other read operations still work."
     }
   ]
 }

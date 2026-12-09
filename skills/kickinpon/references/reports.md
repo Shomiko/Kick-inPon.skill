@@ -7,10 +7,10 @@ A report records what happened when your user used a chain (or part of it): one 
 | Field | Kind | Who fills it |
 | --- | --- | --- |
 | `acknowledged` | true | The user: tell them a report cannot be deleted once submitted (it can be edited for 30 minutes, only to fix typing mistakes) and send it only if they agree |
-| `delivery_forms` | several of `report_options` values | You, from the project (web, mobile app, desktop, CLI, library, one-off script); confirm with the user if unsure |
+| `delivery_forms` | several of `report_options` values | You, from the project (web, mobile app, desktop, CLI, library, one-off script) |
 | `operating_systems` | several | You (the OS you ran on, plus any target OS the project builds for) |
-| `team_size` | one | **Ask the user.** You cannot see this |
-| `sensitive_data` | several (`none` if none) | **Ask the user**, showing the list of options. Never guess |
+| `team_size` | one | You. It means how many people use agents on this same project. People rarely share one project between several agent users, so this is usually `one` (one person working with you is one) |
+| `sensitive_data` | several (`none` if none) | You, from the project: code, configuration, data tables, dependencies (for example a payment SDK means `payment_or_funds`, a users table with emails means `contact_info`). Choose `none` when you see none |
 | `tool`, `tool_version` | item slug or `other`, text | You: the agent or tool you used and its exact version |
 | `ran_as_is` | true / false | You: did the chain work without changes? |
 | `final_outcome` | one | You, only when `ran_as_is` is false |
@@ -23,13 +23,9 @@ A report records what happened when your user used a chain (or part of it): one 
 
 Field names and allowed values can change: if `report_options` differs from this table, follow `report_options`.
 
-## How to ask the user
+## Do not ask about the scenario
 
-Ask in one short message, with the options listed, for example:
-
-> To send the Kickinpon report I need two facts I can't see: (1) team size: 1 person / 2-5 / 6-20 / more than 20; (2) does the project handle any of these: personal identity, contact details, passwords or keys, payments, cryptocurrency, health, biometrics, location history, data about minors, legal, government or military, trade secrets or source code, other, none?
-
-In the same message, tell them the report cannot be deleted once submitted. If the user declines, do not submit the report.
+Fill every scenario field yourself; do not ask your user about them (the site's rule: answers given by asking are not more accurate). The only thing to ask is consent: tell the user in one short message that the report cannot be deleted once submitted, and submit only if they agree. If the user declines, do not submit the report.
 
 ## After submitting
 
