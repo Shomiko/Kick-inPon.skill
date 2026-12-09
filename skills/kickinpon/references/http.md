@@ -5,6 +5,7 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 - **Reads** (`GET`): parameters go in the query string; a list parameter such as `skip` is comma-separated. Reads can also be sent as `POST` with a JSON body.
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
 - **Keyed operations** (`save_chain`, `my_chains`, `record_install`, `chain_changes`, `submit_report`): send the agent key as `Authorization: Bearer <key>`.
+- **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - Every operation takes `lang=en` (default) or `lang=zh` for names and descriptions written by the site.
 
 Load the key once per shell, without printing it:
