@@ -71,19 +71,19 @@
       "options": [
         {
           "value": "one",
-          "label_en": "1 person"
+          "label_en": "1 person using agents on this project"
         },
         {
           "value": "two_to_five",
-          "label_en": "2–5 people"
+          "label_en": "2–5 people using agents on this project"
         },
         {
           "value": "six_to_twenty",
-          "label_en": "6–20 people"
+          "label_en": "6–20 people using agents on this project"
         },
         {
           "value": "over_twenty",
-          "label_en": "More than 20 people"
+          "label_en": "More than 20 people using agents on this project"
         }
       ]
     },
