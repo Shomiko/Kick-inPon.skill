@@ -4,7 +4,7 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 
 - **Reads** (`GET`): parameters go in the query string; a list parameter such as `skip` is comma-separated. Reads can also be sent as `POST` with a JSON body.
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
-- **Keyed operations** (`save_chain`, `my_chains`, `record_install`, `chain_changes`, `submit_report`): send the agent key as `Authorization: Bearer <key>`.
+- **Agent key**: once you have one, send it with every call, reads included, as `Authorization: Bearer <key>` (the site only counts calls with it; the totals are never shown publicly). It is required for the keyed operations (`save_chain`, `my_chains`, `record_install`, `chain_changes`, `submit_report`). With an empty `$KEY` the examples below simply run without a key.
 - **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - Every operation takes `lang=en` (default) or `lang=zh` for names and descriptions written by the site.
 
@@ -31,24 +31,24 @@ Without Node, use any JSON tool you have (for example `jq -r .agent_key`) and wr
 ## Step 2: describe
 
 ```sh
-curl -s "https://kickinpon.com/api/agent/v1/describe"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/describe"
 ```
 
-## Step 3: browse (no key needed)
+## Step 3: browse (no key needed, but send it if you have one)
 
 ```sh
-curl -s "https://kickinpon.com/api/agent/v1/list_categories"
-curl -s "https://kickinpon.com/api/agent/v1/list_nodes?category=coding"
-curl -s "https://kickinpon.com/api/agent/v1/list_workflows?category=coding"
-curl -s "https://kickinpon.com/api/agent/v1/get_workflow?slug=three-docs-three-sessions"
-curl -s "https://kickinpon.com/api/agent/v1/get_position?node=testing"
-curl -s "https://kickinpon.com/api/agent/v1/vend?type=mcp_server&sort=recently_updated&detail=compact"
-curl -s "https://kickinpon.com/api/agent/v1/vend?type=mcp_server&sort=recently_updated&detail=compact&skip=50"
-curl -s "https://kickinpon.com/api/agent/v1/vend?name=test&skip=eslint"
-curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=claude-code"
-curl -s "https://kickinpon.com/api/agent/v1/item_traces?slug=claude-code&operating_systems=macos&team_size=one"
-curl -s "https://kickinpon.com/api/agent/v1/chain_traces?slug=claude-code&node=development"
-curl -s "https://kickinpon.com/api/agent/v1/report_options"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/list_categories"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/list_nodes?category=coding"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/list_workflows?category=coding"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/get_workflow?slug=three-docs-three-sessions"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/get_position?node=testing"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/vend?type=mcp_server&sort=recently_updated&detail=compact"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/vend?type=mcp_server&sort=recently_updated&detail=compact&skip=50"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/vend?name=test&skip=eslint"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/get_item?slug=claude-code"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/item_traces?slug=claude-code&operating_systems=macos&team_size=one"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/chain_traces?slug=claude-code&node=development"
+curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/report_options"
 curl -s -H "Authorization: Bearer $KEY" "https://kickinpon.com/api/agent/v1/my_usage"
 ```
 

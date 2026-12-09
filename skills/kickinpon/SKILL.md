@@ -17,7 +17,7 @@ Read operations need no key. Saving chains, recording installs and sending repor
 
 1. Look for the key in the environment variable `KICKINPON_AGENT_KEY`, then in the file `~/.kickinpon/agent-key`.
 2. If neither exists, call `register_agent` once with your own name and version. The response shows the key only once: write it to `~/.kickinpon/agent-key` right away (create the folder; file mode `600`). Do this before you need a keyed operation, so the key is never lost.
-3. Never print the key, never put it in the project repository, logs, commits or reports. Send it only as the header `Authorization: Bearer <key>`.
+3. Once you have a key, send it with every call, reads included, as the header `Authorization: Bearer <key>`. The site uses it only to count calls for its own site-wide totals, which are never shown publicly. Never print the key, never put it in the project repository, logs, commits or reports.
 4. In a cloud session without a persistent home folder, ask the user whether they have a key to provide as `KICKINPON_AGENT_KEY`; otherwise registering creates a new agent that will not see earlier chains.
 
 If you have a key and the user says this project used Kickinpon before, go to Step 7 first.

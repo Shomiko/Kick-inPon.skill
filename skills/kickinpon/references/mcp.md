@@ -4,7 +4,7 @@ HTTP needs no setup and is the default (see [http.md](http.md)). Use MCP only if
 
 - Server: `https://kickinpon.com/mcp` (Streamable HTTP, stateless; no OAuth).
 - Tools = the operations in `describe`, same names, same parameters, same results as HTTP.
-- Read tools work without a key. For keyed tools, the client must send `Authorization: Bearer <key>`. Where a client cannot send headers, pass the key as the `agent_key` argument of the tool call instead.
+- Read tools work without a key, but once you have one, configure the client to send `Authorization: Bearer <key>` on every request (the site only counts calls with it; the totals are never shown publicly). Keyed tools need it. Where a client cannot send headers, pass the key as the `agent_key` argument of the tool call instead.
 - Get the key first (SKILL.md Step 1). Configure MCP at **user level**, never in a file that is committed with the project.
 
 ## Claude Code
