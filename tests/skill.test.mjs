@@ -36,6 +36,9 @@ test("S1: SKILL.md frontmatter has only name and description; name = folder; des
 const responseWords = [
   "agent_key", "agent_id", "chain_id", "retry_after_seconds", "new_version", "new_report", "ai_assembled",
   "builder_url", "page_url", "total_in_range", "needs_agent_key", "no_credit", "bad_team_size", "usage_note", "trace_counts",
+  // INC-13: capacity, paging, chain cap and chain status
+  "ticket", "position", "retry_after", "reset_at", "total", "next_skip", "removed_chain_id", "already_recorded",
+  "status", "broken", "all_ok", "some_broken", "all_broken",
 ];
 function knownWords() {
   const known = new Set([...ops, ...responseWords]);
@@ -77,7 +80,8 @@ test("S2: every example passes all required parameters and uses the right method
       assert.ok(p.name in call.args, `${call.file}: ${call.op} example lacks required parameter ${p.name}`);
     }
     for (const name of Object.keys(call.args)) {
-      assert.ok(spec.params.some((p) => p.name === name) || name === "agent_key", `${call.file}: ${call.op} example passes unknown parameter ${name}`);
+      // agent_key and ticket (INC-13 queue) are accepted by every operation / accepted everywhere
+      assert.ok(spec.params.some((p) => p.name === name) || name === "agent_key" || name === "ticket", `${call.file}: ${call.op} example passes unknown parameter ${name}`);
     }
     if (call.method === "GET") assert.equal(spec.http.method, "GET", `${call.file}: ${call.op} changes data and needs POST`);
   }
