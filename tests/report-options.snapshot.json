@@ -277,12 +277,70 @@
       "kind": "free_texts",
       "required": "optional",
       "options": []
+    },
+    {
+      "name": "components",
+      "kind": "components",
+      "required": "for_every_stage_item",
+      "options": [
+        {
+          "value": "yes",
+          "label_en": "Paid"
+        },
+        {
+          "value": "no",
+          "label_en": "Free"
+        },
+        {
+          "value": "unknown",
+          "label_en": "Don't know"
+        }
+      ]
+    },
+    {
+      "name": "price_unit",
+      "kind": "single",
+      "required": "optional",
+      "options": [
+        {
+          "value": "per_month",
+          "label_en": "Per month"
+        },
+        {
+          "value": "per_call",
+          "label_en": "Per call"
+        },
+        {
+          "value": "one_time",
+          "label_en": "One-time"
+        },
+        {
+          "value": "other",
+          "label_en": "Other"
+        }
+      ]
+    },
+    {
+      "name": "replacements",
+      "kind": "replacements",
+      "required": "optional",
+      "options": [
+        {
+          "value": "worked",
+          "label_en": "Worked"
+        },
+        {
+          "value": "did_not_work",
+          "label_en": "Did not work"
+        }
+      ]
     }
   ],
   "limits": {
     "max_stages": 30,
     "max_stage_items": 10,
-    "max_free_text_chars": 2000
+    "max_free_text_chars": 2000,
+    "max_replacements": 30
   },
   "tools": [
     {

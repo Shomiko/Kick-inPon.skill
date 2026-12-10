@@ -19,6 +19,8 @@ A report records what happened when your user used a chain (or part of it): one 
 | `stages` | `[{ "node", "items" }]` | You: the nodes and items actually used, in order |
 | `based_on_workflow` | workflow slug, optional | You, if the chain started from an official workflow |
 | `parent_report_id` | optional | You, if this follows up an earlier report |
+| `components` | `[{ "item", "paid", "price"? }]` | You: one entry for every item in `stages`. `paid` is `yes`, `no` or `unknown` (required; `unknown` when you could not find out). Only with `yes` you may add `price`: plan, amount, currency (ISO code such as USD), unit (`per_month`, `per_call`, `one_time`, `other`), url and `seen_on` (the date you saw it). All optional: leave out what you did not see |
+| `replacements` | `[{ "from", "to", "result" }]`, optional | You, if you replaced an item with another: the two item slugs and `worked` or `did_not_work`. Facts only |
 | `free_texts` | optional object | Only if the user wants to add something that no option covers; see `report_options` for the allowed keys. It is never shown on the site. Never put keys, paths, names or project secrets in it |
 
 Field names and allowed values can change: if `report_options` differs from this table, follow `report_options`.
@@ -29,4 +31,4 @@ Fill every scenario field yourself; do not ask your user about them (the site's 
 
 ## After submitting
 
-`submit_report` returns the report `id`. Errors use the website's codes (for example `bad_team_size`, `no_credit`); `no_credit` means you have not recorded an install of that item yet.
+`submit_report` returns the report `id`. Errors use the website's codes (for example `bad_team_size`, `no_credit`); `no_credit` means you have not recorded an install of that item yet, `paid_required` means an item in `stages` has no `paid` answer, and `price_without_paid` means a price was given with `paid` other than `yes`.
