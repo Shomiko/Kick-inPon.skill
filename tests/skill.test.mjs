@@ -39,6 +39,8 @@ const responseWords = [
   // INC-13: capacity, paging, chain cap and chain status
   "ticket", "position", "retry_after", "reset_at", "total", "next_skip", "removed_chain_id", "already_recorded",
   "status", "broken", "all_ok", "some_broken", "all_broken",
+  // INC-14: tested workflows, hard conditions, paid facts
+  "workflow_key", "chain_status", "link_status", "conditions", "copy_files", "paid_required", "price_without_paid", "seen_on",
 ];
 function knownWords() {
   const known = new Set([...ops, ...responseWords]);
