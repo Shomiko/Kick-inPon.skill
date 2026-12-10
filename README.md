@@ -33,6 +33,14 @@ The site never picks for you and uses no AI to retrieve or rank: same input, sam
 - **OpenAI Codex (manual)**: copy `skills/kickinpon/` to `~/.agents/skills/kickinpon/` or `.agents/skills/kickinpon/`.
 - **Cursor (manual)**: copy `skills/kickinpon/` to `.agents/skills/kickinpon/` (one project) or `~/.cursor/skills/kickinpon/` (all projects).
 
+## Other ways in
+
+The skill is the easiest start; agents can also reach Kickinpon directly:
+
+- **HTTP**: `https://kickinpon.com/api/agent/v1/describe` lists every operation, its parameters and rules. Operations are `https://kickinpon.com/api/agent/v1/<operation>`.
+- **MCP**: `https://kickinpon.com/mcp` (Streamable HTTP, no OAuth), listed in the official MCP Registry as `com.kickinpon/kickinpon`. Setup for Claude Code, Codex and Cursor: [`references/mcp.md`](skills/kickinpon/references/mcp.md).
+- **Plain text**: `https://kickinpon.com/llms.txt` (same content as `describe`).
+
 ## What's in this repo
 
 | Path | What |
