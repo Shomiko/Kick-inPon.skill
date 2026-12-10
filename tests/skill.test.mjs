@@ -35,7 +35,7 @@ test("S1: SKILL.md frontmatter has only name and description; name = folder; des
 // allowed values, or the response fields listed here (all taken from describe / report_options / get_item).
 const responseWords = [
   "agent_key", "agent_id", "chain_id", "retry_after_seconds", "new_version", "new_report", "ai_assembled",
-  "builder_url", "page_url", "total_in_range", "needs_agent_key", "no_credit", "bad_team_size", "usage_note", "trace_counts",
+  "page_url", "total_in_range", "needs_agent_key", "no_credit", "bad_team_size", "usage_note", "trace_counts",
   // INC-13: capacity, paging, chain cap and chain status
   "ticket", "position", "retry_after", "reset_at", "total", "next_skip", "removed_chain_id", "already_recorded",
   "status", "broken", "all_ok", "some_broken", "all_broken",

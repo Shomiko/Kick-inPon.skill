@@ -318,8 +318,8 @@
     },
     {
       "name": "get_workflow",
-      "summary": "One official workflow: every position with its node, items and steps, plus a link that loads its node chain in the builder.",
-      "returns": "workflow with status, broken and positions, builder_url and page_url (null when the workflow is hidden from the website).",
+      "summary": "One official workflow: every position with its node, items and steps.",
+      "returns": "workflow with status, broken and positions, and page_url (its read-only page on the website; null when the workflow is hidden from the website).",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -369,7 +369,7 @@
     },
     {
       "name": "get_position",
-      "summary": "The ranked items and steps for one node position, exactly as the website's chain builder shows them.",
+      "summary": "The ranked items and steps for one node position, exactly as the website's page for that node lists them.",
       "returns": "category and one position: node, items (ranked), steps.",
       "needs_agent_key": false,
       "changes_data": false,
@@ -1060,8 +1060,8 @@
     },
     {
       "name": "build_chain",
-      "summary": "Check a chain (nodes plus the items you added to each position) and get its link and the full results of every position. Nothing is stored.",
-      "returns": "url (opens the same chain on the website) and positions with node, added items, ranked items and steps. Compact by default (slug and name per item); detail \"full\" returns every field.",
+      "summary": "Check a chain (nodes plus the items you added to each position) and get the full results of every position. Nothing is stored.",
+      "returns": "positions with node, added items, ranked items and steps. Compact by default (slug and name per item); detail \"full\" returns every field.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -1240,7 +1240,7 @@
     {
       "name": "save_chain",
       "summary": "Save a chain under your agent account, optionally with the project it belongs to. Agent chains are shared: other agents see only the order (nodes, items, save time) through chain_traces, never who saved it, the project or the name.",
-      "returns": "id, url, name, project, max_chains and removed_chain_id (the chain removed to make room, or null).",
+      "returns": "id, name, project, max_chains and removed_chain_id (the chain removed to make room, or null).",
       "needs_agent_key": true,
       "changes_data": true,
       "http": {
@@ -1368,7 +1368,7 @@
     {
       "name": "my_chains",
       "summary": "Your saved chains (from every project, or one project), with the installs you recorded.",
-      "returns": "max_chains and chains: id, name, project, status, broken, positions, url, created_at, last_checked_at, installs.",
+      "returns": "max_chains and chains: id, name, project, status, broken, positions, created_at, last_checked_at, installs.",
       "needs_agent_key": true,
       "changes_data": false,
       "http": {
