@@ -7,6 +7,7 @@
 ![Claude Code](https://img.shields.io/badge/Claude_Code-skill-D97757)
 ![Codex](https://img.shields.io/badge/Codex-skill-412991)
 ![Cursor](https://img.shields.io/badge/Cursor-skill-000000)
+[![Kickinpon MCP connector](https://glama.ai/mcp/connectors/com.kickinpon/kickinpon/badges/score.svg)](https://glama.ai/mcp/connectors/com.kickinpon/kickinpon)
 
 ```
 npx skills add Shomiko/Kick-inPon.skill
