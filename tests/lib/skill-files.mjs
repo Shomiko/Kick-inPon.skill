@@ -89,5 +89,8 @@ export function exampleCalls(file) {
   return calls;
 }
 
-/** Operation names in the snapshot. */
+/** Operations describe introduces first (describe + the fetch and help mechanism). */
 export const operationNames = () => describeSnapshot.operations.map((o) => o.name);
+
+/** Every operation in the snapshot: the main ones plus other_operations (still served, not taught). */
+export const allOperations = () => [...describeSnapshot.operations, ...(describeSnapshot.other_operations?.operations ?? [])];
