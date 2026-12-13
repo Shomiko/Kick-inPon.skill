@@ -1,5 +1,5 @@
-// S5 (Kick-inPon Incrementslist, INC-11): the live site matches the snapshot, and every GET example in http.md works.
-// Run: npm run check:live. Needs network. Only read operations are called: nothing is registered or written.
+// S5 (Kick-inPon Incrementslist, INC-23): the live site matches the snapshot, and every GET example in http.md works.
+// Run: npm run check:live. Needs network. Only keyless read operations are called: nothing is registered or written, ask_for_help is never called.
 // KICKINPON_BASE (optional) points the check at another deployment of the same API, for example a local build.
 import { isDeepStrictEqual } from "node:util";
 import { apiBase, describeSnapshot, exampleCalls, reportOptionsSnapshot } from "./lib/skill-files.mjs";
@@ -25,14 +25,17 @@ async function getJson(url) {
 }
 
 // What an agent relies on: operation names, parameters, methods, key needs and the error codes.
+const opShape = (o) => ({
+  name: o.name,
+  needs_agent_key: o.needs_agent_key,
+  changes_data: o.changes_data,
+  method: o.http.method,
+  params: o.params.map((p) => ({ name: p.name, type: p.type, required: p.required, enum: p.enum, default: p.default })),
+});
 const shape = (doc) => ({
-  operations: doc.operations.map((o) => ({
-    name: o.name,
-    needs_agent_key: o.needs_agent_key,
-    changes_data: o.changes_data,
-    method: o.http.method,
-    params: o.params.map((p) => ({ name: p.name, type: p.type, required: p.required, enum: p.enum, default: p.default })),
-  })),
+  mechanism: doc.mechanism?.operations ?? null,
+  operations: doc.operations.map(opShape),
+  other_operations: (doc.other_operations?.operations ?? []).map(opShape),
   errors: doc.errors.map((e) => ({ code: e.code, status: e.status })),
 });
 
@@ -43,7 +46,7 @@ else {
   if (!isDeepStrictEqual(shape(live.body), shape(describeSnapshot))) {
     fail("live describe differs from tests/describe.snapshot.json (operations, parameters or error codes). Update the snapshot and the skill.");
   } else console.log("ok   describe matches the snapshot");
-  if (!isDeepStrictEqual(live.body.operations, describeSnapshot.operations)) {
+  if (!isDeepStrictEqual(live.body, describeSnapshot)) {
     console.log("note describe texts or examples changed (not a failure); consider refreshing the snapshot");
   }
 }
