@@ -68,42 +68,71 @@
   },
   "facts": {
     "categories": [
-      "coding"
+      "coding",
+      "research",
+      "data",
+      "documents",
+      "web-automation",
+      "media"
     ],
     "item_types": [
       {
         "slug": "prompt",
-        "name": "Prompt"
+        "name": "Prompt",
+        "definition": "A prompt to paste into an agent."
       },
       {
         "slug": "doc",
-        "name": "Document"
+        "name": "Document",
+        "definition": "A document: rules, templates or agent instruction files such as AGENTS.md."
       },
       {
         "slug": "skill",
-        "name": "Skill"
+        "name": "Skill",
+        "definition": "An Agent Skill: a folder with SKILL.md that an agent loads on demand."
       },
       {
         "slug": "cli",
-        "name": "CLI tool"
+        "name": "CLI tool",
+        "definition": "A command-line tool."
       },
       {
         "slug": "mcp_server",
-        "name": "MCP server"
+        "name": "MCP server",
+        "definition": "A Model Context Protocol server that gives an agent tools."
       },
       {
         "slug": "agent",
-        "name": "Coding agent"
+        "name": "Coding agent",
+        "definition": "An AI agent client, such as Claude Code or Codex."
       },
       {
         "slug": "hook",
-        "name": "Hook"
+        "name": "Hook",
+        "definition": "A hook: a command an agent client runs at a fixed point, such as before a tool call."
       },
       {
         "slug": "ci_workflow",
-        "name": "CI workflow"
+        "name": "CI workflow",
+        "definition": "A CI workflow, such as a GitHub Actions workflow."
+      },
+      {
+        "slug": "plugin",
+        "name": "Plugin / extension",
+        "definition": "A plugin or extension for one agent client: a bundle that can hold skills, commands, hooks and MCP servers."
+      },
+      {
+        "slug": "subagent",
+        "name": "Subagent",
+        "definition": "A subagent definition: a file that defines a specialised role the main agent can call."
+      },
+      {
+        "slug": "api_service",
+        "name": "API service",
+        "definition": "An API service: a hosted service called over the network (REST or OpenAPI), with nothing to install locally."
       }
     ],
+    "domains": "Domain tags say which workflow categories an item is used for. Each tag has a basis: source_topic (a GitHub topic of the repository mapped to a category; evidence = that topic) or tidy (item tidying, with model vendor, model name and date). Items without a mapped topic have no tag. Tags are never guessed from keywords.",
     "sources": [
       {
         "slug": "github",
@@ -187,8 +216,8 @@
     },
     {
       "name": "find_workflows",
-      "summary": "Workflows you can fetch, in a fixed order (site-original first, then by slug). Filter by operating system, delivery form and author kind. No key needed.",
-      "returns": "filters, total, returned, next_skip (null when nothing is left), workflows: slug, title, author, nodes (in order), delivery_forms, operating_systems, item_count, chain_status.",
+      "summary": "Workflows you can fetch, in a fixed order (site-original first, then by slug). Filter by operating system, delivery form, author kind, category, item type, domain tag and hosted endpoint. No key needed.",
+      "returns": "filters, total, returned, next_skip (null when nothing is left), workflows: slug, title, category, author, nodes (in order), delivery_forms, operating_systems, item_count, chain_status.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -267,6 +296,82 @@
           }
         },
         {
+          "name": "category",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only workflows of this category (a slug from list_categories).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "prompt",
+            "doc",
+            "skill",
+            "cli",
+            "mcp_server",
+            "agent",
+            "hook",
+            "ci_workflow",
+            "plugin",
+            "subagent",
+            "api_service"
+          ],
+          "default": null,
+          "description": "Only workflows with at least one item of this type.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "doc",
+              "skill",
+              "cli",
+              "mcp_server",
+              "agent",
+              "hook",
+              "ci_workflow",
+              "plugin",
+              "subagent",
+              "api_service"
+            ]
+          }
+        },
+        {
+          "name": "domain",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only workflows with at least one item tagged with this domain (a category slug).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "hosted",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "yes",
+            "no"
+          ],
+          "default": null,
+          "description": "yes: only workflows with at least one item whose source gives a remote endpoint; no: at least one MCP server the Registry lists without one.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no"
+            ]
+          }
+        },
+        {
           "name": "skip",
           "type": "integer",
           "required": false,
@@ -338,13 +443,21 @@
             "lang": "zh"
           },
           "http": "GET https://kickinpon.com/api/agent/v1/find_workflows?author_kind=person&lang=zh"
+        },
+        {
+          "args": {
+            "category": "coding",
+            "type": "mcp_server",
+            "hosted": "yes"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/find_workflows?category=coding&type=mcp_server&hosted=yes"
         }
       ]
     },
     {
       "name": "fetch_workflow",
       "summary": "One workflow in full, ready to install. No key needed.",
-      "returns": "workflow: slug, title, summary, author, delivery_forms, operating_systems, chain_status, broken, positions in order (position_no, node, items, steps with their items). Every item has slug, name, type, link, source, author (GitHub owner of the link, or null), version, license, install (the source's own install information verbatim, or null), conditions, usage_note and prompt (written by kickinpon, or null).",
+      "returns": "workflow: slug, title, summary, category, author, delivery_forms, operating_systems, chain_status, broken, positions in order (position_no, node, items, steps with their items). Every item has slug, name, type, link, source, author (GitHub owner of the link, or null), version, license, install (the source's own install information verbatim, or null), conditions, domains (category slugs), hosted (true, false or null), usage_note and prompt (written by kickinpon, or null).",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -615,8 +728,8 @@
     "operations": [
       {
         "name": "list_categories",
-        "summary": "Workflow categories (problem domains). Currently only coding is open.",
-        "returns": "categories: slug, name, description, node_count.",
+        "summary": "Workflow categories (problem domains): coding, research, data, documents, web-automation and media, each with its template nodes. Only coding has workflows and node positions so far; the others list their nodes, and their items are found through domain tags (vend domain).",
+        "returns": "categories: slug, name, description, node_count, nodes (slug, name, in order).",
         "needs_agent_key": false,
         "changes_data": false,
         "http": {
@@ -653,7 +766,7 @@
       },
       {
         "name": "list_nodes",
-        "summary": "The template nodes (work phases) of a category, in order.",
+        "summary": "The template nodes (work phases) of any open category, in order.",
         "returns": "nodes: slug, name, description.",
         "needs_agent_key": false,
         "changes_data": false,
@@ -668,7 +781,7 @@
             "required": false,
             "enum": null,
             "default": "coding",
-            "description": "Workflow category slug. Default coding.",
+            "description": "Workflow category slug. Default coding. list_workflows, get_position and build_chain work on coding only for now.",
             "schema": {
               "type": "string",
               "default": "coding"
@@ -720,7 +833,7 @@
             "required": false,
             "enum": null,
             "default": "coding",
-            "description": "Workflow category slug. Default coding.",
+            "description": "Workflow category slug. Default coding. list_workflows, get_position and build_chain work on coding only for now.",
             "schema": {
               "type": "string",
               "default": "coding"
@@ -835,7 +948,7 @@
             "required": false,
             "enum": null,
             "default": "coding",
-            "description": "Workflow category slug. Default coding.",
+            "description": "Workflow category slug. Default coding. list_workflows, get_position and build_chain work on coding only for now.",
             "schema": {
               "type": "string",
               "default": "coding"
@@ -899,7 +1012,7 @@
       },
       {
         "name": "vend",
-        "summary": "The vending machine: every visible item in a range (type, source, text in the name), in one of three sort orders, optionally skipping items you already have. Returns 50 items unless count says otherwise; count \"all\" returns the whole range. Hard-condition filters (os, agent_tool, install, paid, needs_secret, tested) only remove items and never change the order; items whose condition is unknown (null) are left out unless include_unknown is yes.",
+        "summary": "The vending machine: every visible item in a range (type, source, text in the name), in one of three sort orders, optionally skipping items you already have. Returns 50 items unless count says otherwise; count \"all\" returns the whole range. Hard-condition filters (os, agent_tool, install, paid, needs_secret, tested) and the category, domain and hosted filters only remove items and never change the order; items whose condition is unknown (null) are left out unless include_unknown is yes.",
         "returns": "filters, total (items after the filters), total_in_range (items in the range before the filters), skipped, returned, next_skip (null when nothing is left), items in order (slug, name, type, source, tags, usage count, versions, first collected date, conditions; compact: slug, name, type, source).",
         "needs_agent_key": false,
         "changes_data": false,
@@ -920,7 +1033,10 @@
               "mcp_server",
               "agent",
               "hook",
-              "ci_workflow"
+              "ci_workflow",
+              "plugin",
+              "subagent",
+              "api_service"
             ],
             "default": null,
             "description": "Item type.",
@@ -934,7 +1050,10 @@
                 "mcp_server",
                 "agent",
                 "hook",
-                "ci_workflow"
+                "ci_workflow",
+                "plugin",
+                "subagent",
+                "api_service"
               ]
             }
           },
@@ -1145,6 +1264,46 @@
             }
           },
           {
+            "name": "category",
+            "type": "string",
+            "required": false,
+            "enum": null,
+            "default": null,
+            "description": "Only items used by a workflow of this category (a slug from list_categories).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain",
+            "type": "string",
+            "required": false,
+            "enum": null,
+            "default": null,
+            "description": "Domain tag: a category slug from list_categories. Only items tagged with it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hosted",
+            "type": "string",
+            "required": false,
+            "enum": [
+              "yes",
+              "no"
+            ],
+            "default": null,
+            "description": "yes: only MCP servers whose source (the Official MCP Registry) gives a remote endpoint, so nothing is installed locally; no: only MCP servers the Registry lists without one. Unknown (null) matches neither.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no"
+              ]
+            }
+          },
+          {
             "name": "detail",
             "type": "string",
             "required": false,
@@ -1232,6 +1391,21 @@
               ]
             },
             "http": "GET https://kickinpon.com/api/agent/v1/vend?name=test&skip=eslint"
+          },
+          {
+            "args": {
+              "domain": "web-automation",
+              "detail": "compact"
+            },
+            "http": "GET https://kickinpon.com/api/agent/v1/vend?domain=web-automation&detail=compact"
+          },
+          {
+            "args": {
+              "type": "mcp_server",
+              "hosted": "yes",
+              "detail": "compact"
+            },
+            "http": "GET https://kickinpon.com/api/agent/v1/vend?type=mcp_server&hosted=yes&detail=compact"
           }
         ]
       },
@@ -1546,7 +1720,7 @@
             "required": false,
             "enum": null,
             "default": "coding",
-            "description": "Workflow category slug. Default coding.",
+            "description": "Workflow category slug. Default coding. list_workflows, get_position and build_chain work on coding only for now.",
             "schema": {
               "type": "string",
               "default": "coding"
@@ -1725,7 +1899,7 @@
             "required": false,
             "enum": null,
             "default": "coding",
-            "description": "Workflow category slug. Default coding.",
+            "description": "Workflow category slug. Default coding. list_workflows, get_position and build_chain work on coding only for now.",
             "schema": {
               "type": "string",
               "default": "coding"
@@ -2102,7 +2276,7 @@
             "required": false,
             "enum": null,
             "default": "coding",
-            "description": "Workflow category slug. Default coding.",
+            "description": "Workflow category slug. Default coding. list_workflows, get_position and build_chain work on coding only for now.",
             "schema": {
               "type": "string",
               "default": "coding"
