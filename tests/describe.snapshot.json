@@ -135,6 +135,11 @@
     "domains": "Domain tags say which workflow categories an item is used for. Each tag has a basis: source_topic (a GitHub topic of the repository mapped to a category; evidence = that topic) or tidy (item tidying, with model vendor, model name and date). Items without a mapped topic have no tag. Tags are never guessed from keywords.",
     "sources": [
       {
+        "slug": "apis-guru",
+        "kind": "external_platform",
+        "name": "APIs.guru"
+      },
+      {
         "slug": "github",
         "kind": "external_platform",
         "name": "GitHub"
@@ -148,6 +153,11 @@
         "slug": "mcp-official-registry",
         "kind": "external_platform",
         "name": "Official MCP Registry"
+      },
+      {
+        "slug": "public-apis",
+        "kind": "external_platform",
+        "name": "public-apis"
       }
     ],
     "vend_sorts": [
