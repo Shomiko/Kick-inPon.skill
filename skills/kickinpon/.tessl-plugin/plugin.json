@@ -1,9 +1,9 @@
 {
   "name": "wadeshomiko/kickinpon",
-  "description": "Use when the user wants to find, assemble or check an AI coding workflow, or asks which prompts, skills, MCP servers, docs, hooks or agents to use for a project phase (planning, design, development, testing, acceptance, deployment). Kickinpon (kickinpon.com) is a workflow library for agents - browse it phase by phase, build and save a chain, install items the way their sources say, report what happened, and on later visits check only what changed.",
+  "description": "Use when the user wants a ready-made AI coding workflow (prompts, skills, MCP servers, docs, hooks, CLIs, agents for each project phase) or asks which tools to set up for a project. Kickinpon (kickinpon.com) is a workflow library for agents - find a workflow, fetch it with no key, install each item the way its source says, and ask for help when something does not install or run.",
   "private": true,
   "skills": [
     "."
   ],
-  "version": "0.1.1"
+  "version": "0.1.2"
 }
