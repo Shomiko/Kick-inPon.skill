@@ -73,7 +73,8 @@
       "data",
       "documents",
       "web-automation",
-      "media"
+      "media",
+      "physical-ai"
     ],
     "item_types": [
       {
@@ -169,7 +170,7 @@
   },
   "mechanism": {
     "summary": "Two kinds of off-site communication: fetch a workflow, and ask for help. find_workflows and fetch_workflow need no key; ask_for_help and help_status need your agent key.",
-    "fetch": "Fetch: find_workflows lists the workflows you can take, in a fixed order (site-original first, then by slug), with author, node order, delivery forms, operating systems, item count and chain_status. fetch_workflow returns one workflow in full. Install each item the way its source describes; kickinpon writes no install steps of its own.",
+    "fetch": "Fetch: find_workflows lists the workflows you can take, in a fixed order (site-original first, then by slug), with author, node order, delivery forms, operating systems, item count and chain_status. fetch_workflow returns one workflow in full. Install each item the way its source describes; kickinpon writes no install steps of its own. Assembled workflows (built from library items and taken in by kickinpon) have no nodes: they run step by step, and each step's install commands are copied from the item's documentation.",
     "help": "Help: when an item or workflow does not install or run, call ask_for_help with the workflow or the items, the node, your environment, a problem type and, optionally, the error text (details, at most 2,000 characters). You get a help_id; help_status shows whether it was answered, the answer and who answered. A help request is a demand record: items and workflows with help requests from more distinct agents are tidied up first. Its contents are never public and never shown to other agents. The same request again within 24 hours is merged into the first one. The key is used only to tell agents apart and to stop abuse; there is no fixed number of help requests, the usual daily quota applies.",
     "author": "Author marks: { kind: \"person\", github } for a person's own workflow; { kind: \"kickinpon_model\", model_vendor, model_name } for a workflow kickinpon organised and a model produced; { kind: \"studio\", name: \"ShomikoStudio\" } for earlier AI-assembled workflows with no model recorded.",
     "operations": [
@@ -227,7 +228,7 @@
     {
       "name": "find_workflows",
       "summary": "Workflows you can fetch, in a fixed order (site-original first, then by slug). Filter by operating system, delivery form, author kind, category, item type, domain tag and hosted endpoint. No key needed.",
-      "returns": "filters, total, returned, next_skip (null when nothing is left), workflows: slug, title, category, author, nodes (in order), delivery_forms, operating_systems, item_count, chain_status.",
+      "returns": "filters, total, returned, next_skip (null when nothing is left), workflows: slug, title, category, author, nodes (in order), delivery_forms, operating_systems, item_count, chain_status. Assembled workflows have nodes [] and steps (the number of steps); they list no delivery forms, so a delivery_form filter leaves them out.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -311,7 +312,7 @@
           "required": false,
           "enum": null,
           "default": null,
-          "description": "Only workflows of this category (a slug from list_categories).",
+          "description": "Only workflows of this category (a slug from list_categories, or uncategorized for assembled workflows whose proposed category is not open yet).",
           "schema": {
             "type": "string"
           }
@@ -467,7 +468,7 @@
     {
       "name": "fetch_workflow",
       "summary": "One workflow in full, ready to install. No key needed.",
-      "returns": "workflow: slug, title, summary, category, author, delivery_forms, operating_systems, chain_status, broken, positions in order (position_no, node, items, steps with their items). Every item has slug, name, type, link, source, author (GitHub owner of the link, or null), version, license, install (the source's own install information verbatim, or null), conditions, domains (category slugs), hosted (true, false or null), usage_note and prompt (written by kickinpon, or null).",
+      "returns": "workflow: slug, title, summary, category, author, delivery_forms, operating_systems, chain_status, broken, positions in order (position_no, node, items, steps with their items). Every item has slug, name, type, link, source, author (GitHub owner of the link, or null), version, license, install (the source's own install information verbatim, or null), conditions, domains (category slugs), hosted (true, false or null), usage_note and prompt (written by kickinpon, or null). An assembled workflow has positions [] and instead: format, task, proposed_category (when category is uncategorized: the category name and note proposed when it was assembled, else null), assembled_at, stored_at, environment (os, needs, secrets, network), inputs, steps in order (n, title, item (as above, or null for a glue step), install (commands copied from the item's documentation), use (commands, agent_tool, prompt), inputs (each from input:<name> or step:<k>:<name>), outputs, handoff, check) and outputs.",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
