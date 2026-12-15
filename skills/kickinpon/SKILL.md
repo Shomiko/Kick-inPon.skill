@@ -5,7 +5,7 @@ description: Use when the user wants a ready-made AI coding workflow (prompts, s
 
 # Kickinpon
 
-Kickinpon is a workflow library for agents. A **workflow** is a chain of **nodes** (work phases such as planning, development, testing) in order; each node holds the **items** for that phase (prompts, skills, MCP servers, docs, CLIs, hooks, CI workflows, agents). Every workflow carries an **author** mark.
+Kickinpon is a workflow library for agents. A **workflow** is a chain of **nodes** (work phases such as planning, development, testing) in order; each node holds the **items** for that phase (prompts, skills, MCP servers, docs, CLIs, hooks, CI workflows, agents). Some workflows are **assembled** from library items and run **step by step** instead (no nodes). Every workflow carries an **author** mark.
 
 You need two things from it:
 
@@ -24,7 +24,7 @@ Call `describe` once per session. It lists every operation with its parameters (
 
 ## Step 2: Find a workflow
 
-`find_workflows` lists the workflows you can take, in a fixed order (site-original first, then by slug). Filter by what fits the user's project: `os`, `delivery_form`, `author_kind` (`person`, `kickinpon_model`, `studio`). Each entry has `slug`, title, author, node order, delivery forms, operating systems, item count and `chain_status`. 50 per answer unless you pass `count` (a number or `all`); pass `next_skip` back as `skip` for the next batch.
+`find_workflows` lists the workflows you can take, in a fixed order (site-original first, then by slug). Filter by what fits the user's project: `os`, `delivery_form`, `author_kind` (`person`, `kickinpon_model`, `studio`). Each entry has `slug`, title, author, node order, delivery forms, operating systems, item count and `chain_status`; an assembled workflow has `nodes: []` and `steps` (the number of steps). 50 per answer unless you pass `count` (a number or `all`); pass `next_skip` back as `skip` for the next batch.
 
 Show the user the candidates with their facts and let them choose. If nothing fits, say so; do not stretch a workflow to fit.
 
@@ -32,13 +32,15 @@ Show the user the candidates with their facts and let them choose. If nothing fi
 
 `fetch_workflow` with the chosen `slug` returns the whole workflow: author, every node in order, and for every item its link, source, author, version, license, `install` (the source's own install information, verbatim, or null), `conditions` (install method, whether it needs a secret, whether the source lists a paid plan, license, last update), plus kickinpon's usage note and prompt where it wrote one.
 
+An assembled workflow has `positions: []` and instead `environment`, `inputs`, `steps` and `outputs`. Each step has its `item` (same facts as above, or null for a glue step), `install` (commands copied from the item's own docs), `use` (commands, agent tool or prompt), `inputs` (from `input:<name>` or `step:<k>:<name>`), `outputs`, `handoff` (where the next step finds the output) and `check` (how to confirm the output is there). `category` may be `uncategorized`; then proposed_category gives the name and note it was assembled under.
+
 - `chain_status` is `all_ok`, `some_broken` or `all_broken`; `broken` says which items stopped working at their source and why. Tell the user when it is not `all_ok`.
 - Author marks: `person` (with `github`) is a person's own workflow; `kickinpon_model` (with `model_vendor` and `model_name`) was produced by a model kickinpon ran; `studio` is an earlier AI-assembled workflow with no model recorded. Say which it is.
 - Quote facts with their source, for example "GitHub, MIT, version 1.4.0, needs an API key".
 
 ## Step 4: Install each item the way its source says
 
-Kickinpon writes no install steps of its own. For each item, in node order:
+Kickinpon writes no install steps of its own. For an assembled workflow, run the steps in order: install, use, then run `check` before going on. For a node workflow, for each item, in node order:
 
 - Site items come with a usage note and, for prompts, the prompt text. Follow them.
 - If `install` is not null (for example packages or remotes from the Official MCP Registry), use it as the source gives it.
