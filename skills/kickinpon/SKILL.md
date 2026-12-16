@@ -49,6 +49,7 @@ Call the operation named in the entry's `retrieve` with its `slug`. Every answer
 - `chain_status` is `all_ok`, `some_broken` or `all_broken`; `broken` says which items stopped working at their source and why. Tell the user when it is not `all_ok`.
 - Author marks: `person` (with `github`) is a person's own workflow; `kickinpon_model` (with `model_vendor` and `model_name`) was produced by a model kickinpon ran; `studio` is an earlier AI-assembled workflow with no model recorded. Say which it is.
 - Quote facts with their source, for example "GitHub, MIT, version 1.4.0, needs an API key".
+- **Evidence.** `get_item`, `fetch_workflow` and `get_deliverable` carry `evidence`, a count of the attempt records kickinpon imported for that object (local runs only: `runs`, outcomes such as `passed` or `install_failed`, `passed_runs`, distinct environments and runners, `independent_repeats`), plus `evidence_status`. `find_for_task` lists the same summaries in a top-level `evidence` list, one per result, matched by kind and slug; evidence never changes the order. Read it as counts, not a judgement: `runs` = 0 with `evidence_status` = `available` means no attempt was recorded; `unavailable` means the records could not be read (`evidence` is null), which says nothing about the object. Source descriptions, tidy cards and assembled text are never counted as runs. Pass the numbers on as facts.
 
 ## Step 4: Install each item the way its source says
 
