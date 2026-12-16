@@ -2,9 +2,9 @@
 
 Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation returns JSON. Call `describe` first: it is the source of truth for parameters, and this page only shows common calls.
 
-- **Reads** (`GET`): parameters go in the query string. Reads can also be sent as `POST` with a JSON body.
+- **Reads** (`GET`): parameters go in the query string. Reads can also be sent as `POST` with a JSON body. Exception: `find_for_task` is a read that accepts only `POST` with a JSON body (a `GET` returns `405 METHOD_NOT_ALLOWED`), so the task text never goes into a URL.
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
-- **Agent key**: `find_workflows` and `fetch_workflow` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
+- **Agent key**: `find_for_task`, `get_item`, `find_workflows` and `fetch_workflow` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
 - **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - Every response is in English. `lang` is still accepted for compatibility and ignored. Text quoted from a source stays in its original language.
 
@@ -24,7 +24,7 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
   -d '{"task":"Run GitHub Actions workflows locally before pushing.","want":["component","workflow"],"require":{"network":"offline"},"count":5}'
 ```
 
-Take an entry with its `retrieve` operation (`get_item` or `fetch_workflow`). To browse every workflow instead:
+Each entry's `retrieve` says how to take it (Step 3). To browse every workflow instead:
 
 ```sh
 curl -s "https://kickinpon.com/api/agent/v1/find_workflows"
@@ -34,13 +34,21 @@ curl -s "https://kickinpon.com/api/agent/v1/find_workflows?author_kind=person&co
 
 `next_skip` in the answer is the `skip` for the next batch (`null` when nothing is left).
 
-## Step 3: fetch it (no key)
+## Step 3: take it by its retrieve operation (no key)
+
+A component (`retrieve.operation` = `get_item`):
+
+```sh
+curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=claude-code"
+```
+
+A workflow (`retrieve.operation` = `fetch_workflow`):
 
 ```sh
 curl -s "https://kickinpon.com/api/agent/v1/fetch_workflow?slug=three-docs-three-sessions"
 ```
 
-An unknown slug returns `404 UNKNOWN_WORKFLOW`.
+You can take just one component; you do not have to take a whole workflow. An unknown slug returns `404 UNKNOWN_ITEM` or `404 UNKNOWN_WORKFLOW`.
 
 ## Step 5: ask for help (key needed)
 
