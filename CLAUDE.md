@@ -19,7 +19,7 @@ Agents must not change those documents; only propose changes to the PO. This fil
 - `SKILL.md` frontmatter: only `name` and `description`.
 - The skill teaches HTTP by default; MCP is documented as an option.
 - The skill must not copy every API parameter: agents call `describe`.
-- The skill teaches only fetch (`find_workflows`, `fetch_workflow`) and help (`ask_for_help`, `help_status`); other operations are not taught (check S3).
+- The skill teaches only the task query (`find_for_task`), fetch (`find_workflows`, `fetch_workflow`) and help (`ask_for_help`, `help_status`); other operations are not taught (check S3). Everything the site returns is in English (Kick-inPon INC-31). (PO approval 2026-12-16.)
 - Facts only: no wording that judges items (see check S6).
 - Never register agents, ask for help, save chains or send reports on the live site from checks or tests.
 
