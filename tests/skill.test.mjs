@@ -221,3 +221,9 @@ test("only open delivery kinds are introduced", () => {
     for (const kind of closedKinds) assert.ok(!read(file).includes(kind), `${file} mentions ${kind}, which is not open yet`);
   }
 });
+
+test("the Tessl plugin description is the SKILL.md description", () => {
+  const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1];
+  const plugin = JSON.parse(read("skills/kickinpon/.tessl-plugin/plugin.json"));
+  assert.equal(plugin.description, description);
+});
