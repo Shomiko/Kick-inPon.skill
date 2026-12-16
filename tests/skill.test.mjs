@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { basename, dirname } from "node:path";
 import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, operationNames, read, root, skillFiles } from "./lib/skill-files.mjs";
 
-const mechanism = ["find_for_task", "find_workflows", "fetch_workflow", "ask_for_help", "help_status"];
+const mechanism = ["find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "ask_for_help", "help_status"];
 const notTaught = ["save_chain", "record_install", "submit_report", "chain_changes"];
 const mainOps = operationNames();
 const allOps = allOperations().map((o) => o.name);
@@ -45,6 +45,7 @@ const responseWords = [
   "chain_status", "broken", "all_ok", "some_broken", "all_broken", "conditions", "other_operations",
   "help_id", "model_vendor", "model_name", "agent_version",
   "needs_check", "matched_on", "retrieve", "unknowns",
+  "off_task_asks", "deliverables", "run_status", "not_run", "replaces",
 ];
 function knownWords() {
   const known = new Set([...allOps, ...responseWords]);
@@ -97,13 +98,13 @@ test("S2: every example passes all required parameters and uses the right method
   }
 });
 
-test("S2: http.md has an example for describe, the four mechanism operations and register_agent", () => {
+test("S2: http.md has an example for describe, the mechanism operations and register_agent", () => {
   const shown = new Set(exampleCalls("skills/kickinpon/references/http.md").map((c) => c.op));
   for (const op of [...mainOps, "register_agent"]) assert.ok(shown.has(op), `http.md has no example for ${op}`);
 });
 
 // ───── S3 ─────
-test("S3: the skill teaches find_for_task, find_workflows, fetch_workflow, ask_for_help, help_status", () => {
+test("S3: the skill teaches find_for_task, find_workflows, fetch_workflow, get_deliverable, ask_for_help, help_status", () => {
   const skill = read(mainSkill);
   for (const op of mechanism) assert.ok(skill.includes(`\`${op}\``), `SKILL.md never names ${op}`);
 });
@@ -122,7 +123,7 @@ test("S3: no 'official' except the source name Official MCP Registry", () => {
   }
 });
 
-test("SKILL.md steps name the operations in order: describe, find by task, find, fetch, register, ask for help, help status", () => {
+test("SKILL.md steps name the operations in order: describe, find by task, find, fetch, get deliverable, register, ask for help, help status", () => {
   const full = read(mainSkill);
   const text = full.slice(full.indexOf("## Step 1"));
   const at = (op) => {
@@ -130,7 +131,7 @@ test("SKILL.md steps name the operations in order: describe, find by task, find,
     assert.ok(i >= 0, `SKILL.md never names ${op}`);
     return i;
   };
-  const order = ["describe", "find_for_task", "find_workflows", "fetch_workflow", "register_agent", "ask_for_help", "help_status"];
+  const order = ["describe", "find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "register_agent", "ask_for_help", "help_status"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `SKILL.md must name ${order[i - 1]} before ${order[i]}`);
 });
 
@@ -202,13 +203,13 @@ test("find_for_task is POST only: the skill says so, and no GET example uses it"
   assert.equal(describeSnapshot.operations.find((o) => o.name === "find_for_task")?.http.method, "POST");
 });
 
-test("taking follows retrieve: get_item for a component, fetch_workflow for a workflow, with examples", () => {
+test("taking follows retrieve: get_item for a component, fetch_workflow for a workflow, get_deliverable for acceptance and replacement, with examples", () => {
   const skill = read(mainSkill);
   const step3 = skill.slice(skill.indexOf("## Step 3"), skill.indexOf("## Step 4"));
-  assert.ok(step3.includes("`retrieve` = `get_item`") && step3.includes("`retrieve` = `fetch_workflow`"), "Step 3 routes by retrieve");
+  assert.ok(step3.includes("`retrieve` = `get_item`") && step3.includes("`retrieve` = `fetch_workflow`") && step3.includes("`retrieve` = `get_deliverable`"), "Step 3 routes by retrieve");
   for (const k of describeSnapshot.deliveries.kinds.filter((x) => x.supported)) assert.ok(step3.includes(`\`${k.retrieve}\``), k.kind);
   const calls = [...exampleCalls("skills/kickinpon/references/http.md"), ...exampleCalls("skills/kickinpon/references/mcp.md")];
-  for (const op of ["get_item", "fetch_workflow"]) {
+  for (const op of ["get_item", "fetch_workflow", "get_deliverable"]) {
     assert.ok(calls.some((c) => c.op === op && c.via !== "mcp"), `http.md has an example for ${op}`);
     assert.ok(calls.some((c) => c.op === op && c.via === "mcp"), `mcp.md has an example for ${op}`);
   }
@@ -216,7 +217,7 @@ test("taking follows retrieve: get_item for a component, fetch_workflow for a wo
 });
 
 test("only open delivery kinds are introduced", () => {
-  assert.deepEqual(openKinds, ["component", "workflow"]);
+  assert.deepEqual(openKinds, ["component", "workflow", "acceptance", "replacement"]);
   for (const file of textFiles()) {
     for (const kind of closedKinds) assert.ok(!read(file).includes(kind), `${file} mentions ${kind}, which is not open yet`);
   }

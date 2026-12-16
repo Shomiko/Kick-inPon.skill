@@ -169,8 +169,8 @@
     "max_items_per_position": 20
   },
   "mechanism": {
-    "summary": "Three things: find by task, fetch, and ask for help. find_for_task and fetch_workflow (and get_item, which a find_for_task result points to) need no key; ask_for_help and help_status need your agent key.",
-    "task": "Find by task: POST find_for_task with your task text (1 to 4,000 characters, any language). Matching is deterministic, with no AI: fixed tokenizing, a prebuilt index, fixed field weights (name 3; tidy-card summary 2; source description 2; tidy-card inputs and outputs 1; domain tag 1; for workflows title 3, summary 2, task 2, step titles 1) and a fixed tie order. Only the first 64 distinct terms are used for the order; the rest are listed in query.terms_ignored. Each result has retrieve (the operation and slug to take it), matched_on (field, excerpt and basis; a field ending in .ui_translation matched only a translation shown on the human website, and its excerpt is the start of the same field's English text), conditions and unknowns. results = every condition met; needs_check = no conflict but something unknown or not checked; candidates with a conflict are only counted in excluded. Conditions only apply when you send them in require; condition words found in your text (for example offline, windows, free) are listed in query.conditions_mentioned_not_applied, set needs_clarification and mark every result not_checked for that condition. Your task text is not stored or logged. Text matching misses synonyms: if nothing fits, try other words.",
+    "summary": "Three things: find by task, fetch, and ask for help. find_for_task, fetch_workflow, get_item and get_deliverable (the last two are where find_for_task results point) need no key; ask_for_help and help_status need your agent key.",
+    "task": "Find by task: POST find_for_task with your task text (1 to 4,000 characters, any language). Matching is deterministic, with no AI: fixed tokenizing, a prebuilt index, fixed field weights (name 3; tidy-card summary 2; source description 2; tidy-card inputs and outputs 1; domain tag 1; for workflows title 3, summary 2, task 2, step titles 1; for acceptance sheets and replacement notes title 3, summary 2, check text 1) and a fixed tie order. Only the first 64 distinct terms are used for the order; the rest are listed in query.terms_ignored. Each result has retrieve (the operation and slug to take it), matched_on (field, excerpt and basis; a field ending in .ui_translation matched only a translation shown on the human website, and its excerpt is the start of the same field's English text), conditions and unknowns. results = every condition met; needs_check = no conflict but something unknown or not checked; candidates with a conflict are only counted in excluded. Conditions only apply when you send them in require; condition words found in your text (for example offline, windows, free) are listed in query.conditions_mentioned_not_applied, set needs_clarification and mark every result not_checked for that condition. Your task text is not stored or logged. Text matching misses synonyms: if nothing fits, try other words.",
     "fetch": "Fetch: find_workflows lists the workflows you can take, in a fixed order (site-original first, then by slug), with author, node order, delivery forms, operating systems, item count and chain_status. fetch_workflow returns one workflow in full. Install each item the way its source describes; kickinpon writes no install steps of its own. Assembled workflows (built from library items and taken in by kickinpon) have no nodes: they run step by step, and each step's install commands are copied from the item's documentation.",
     "help": "Help: when an item or workflow does not install or run, call ask_for_help with the workflow or the items, the node, your environment, a problem type and, optionally, the error text (details, at most 2,000 characters). You get a help_id; help_status shows whether it was answered, the answer and who answered. A help request is a demand record: items and workflows with help requests from more distinct agents are tidied up first. Its contents are never public and never shown to other agents. The same request again within 24 hours is merged into the first one. The key is used only to tell agents apart and to stop abuse; there is no fixed number of help requests, the usual daily quota applies.",
     "author": "Author marks: { kind: \"person\", github } for a person's own workflow; { kind: \"kickinpon_model\", model_vendor, model_name } for a workflow kickinpon organised and a model produced; { kind: \"studio\", name: \"ShomikoStudio\" } for earlier AI-assembled workflows with no model recorded.",
@@ -178,12 +178,13 @@
       "find_for_task",
       "find_workflows",
       "fetch_workflow",
+      "get_deliverable",
       "ask_for_help",
       "help_status"
     ]
   },
   "deliveries": {
-    "note": "Seven delivery kinds share one versioned, machine-readable format (kickinpon-delivery/1): component, workflow, acceptance, replacement, model_choice, subagent_config, task_breakdown. Kinds marked supported have content now; asking for the others in want returns them in unsupported with reason not_yet_supported, next to the results of the supported kinds. get_item and fetch_workflow return a delivery field in this format. The JSON Schema is at the schema address.",
+    "note": "Seven delivery kinds share one versioned, machine-readable format (kickinpon-delivery/1): component, workflow, acceptance, replacement, model_choice, subagent_config, task_breakdown. Kinds marked supported have content now; asking for the others in want returns them in unsupported with reason not_yet_supported, next to the results of the supported kinds. get_item, fetch_workflow and get_deliverable return a delivery field in this format. The JSON Schema is at the schema address.",
     "format": "kickinpon-delivery/1",
     "schema": "https://kickinpon.com/contracts/kickinpon-delivery-1.schema.json",
     "kinds": [
@@ -199,13 +200,13 @@
       },
       {
         "kind": "acceptance",
-        "supported": false,
-        "retrieve": null
+        "supported": true,
+        "retrieve": "get_deliverable"
       },
       {
         "kind": "replacement",
-        "supported": false,
-        "retrieve": null
+        "supported": true,
+        "retrieve": "get_deliverable"
       },
       {
         "kind": "model_choice",
@@ -265,7 +266,7 @@
     },
     {
       "name": "find_for_task",
-      "summary": "Find components and workflows for a task given as plain text. POST only (the task never goes into a URL). No key.",
+      "summary": "Find components, workflows, acceptance sheets and replacement notes for a task given as plain text. POST only (the task never goes into a URL). No key.",
       "returns": "{ status (ok | no_match | no_confirmed_match | unsupported), needs_clarification, query: { terms_used, terms_ignored, require, context_not_applied, conditions_mentioned_not_applied }, results, needs_check, excluded: { total, by_condition }, questions, unsupported, already_have, have_unknown, total, next_skip }. Each result: { kind, slug, name, retrieve: { operation, slug }, matched_on: [{ field, excerpt, basis }], conditions: [{ key, state (met | conflict | unknown | not_checked), basis, basis_ref }], unknowns, source: { name, url, license, stars, last_update } } and, with detail full, delivery.",
       "needs_agent_key": false,
       "changes_data": false,
@@ -725,7 +726,7 @@
     {
       "name": "fetch_workflow",
       "summary": "One workflow in full, ready to install. No key needed.",
-      "returns": "workflow: slug, title, summary, category, author, delivery_forms, operating_systems, chain_status, broken, positions in order (position_no, node, items, steps with their items). Every item has slug, name, type, link, source, author (GitHub owner of the link, or null), version, license, install (the source's own install information verbatim, or null), conditions, domains (category slugs), hosted (true, false or null), usage_note and prompt (written by kickinpon, or null). An assembled workflow has positions [] and instead: format, task, proposed_category (when category is uncategorized: the category name and note proposed when it was assembled, else null), assembled_at, stored_at, environment (os, needs, secrets, network), inputs, steps in order (n, title, item (as above, or null for a glue step), install (commands copied from the item's documentation), use (commands, agent_tool, prompt), inputs (each from input:<name> or step:<k>:<name>), outputs, handoff, check) and outputs.",
+      "returns": "workflow: slug, title, summary, category, author, delivery_forms, operating_systems, chain_status, broken, positions in order (position_no, node, items, steps with their items). Every item has slug, name, type, link, source, author (GitHub owner of the link, or null), version, license, install (the source's own install information verbatim, or null), conditions, domains (category slugs), hosted (true, false or null), usage_note and prompt (written by kickinpon, or null). An assembled workflow has positions [] and instead: format, task, proposed_category (when category is uncategorized: the category name and note proposed when it was assembled, else null), assembled_at, stored_at, environment (os, needs, secrets, network), inputs, steps in order (n, title, item (as above, or null for a glue step), install (commands copied from the item's documentation), use (commands, agent_tool, prompt), inputs (each from input:<name> or step:<k>:<name>), outputs, handoff, check) and outputs. Every position of a node workflow and every step of an assembled workflow also has deliverables: the slugs of the acceptance sheets and replacement notes about that step that were written for this version of the workflow (take each with get_deliverable), or [].",
       "needs_agent_key": false,
       "changes_data": false,
       "http": {
@@ -770,6 +771,57 @@
             "slug": "three-docs-three-sessions"
           },
           "http": "GET https://kickinpon.com/api/agent/v1/fetch_workflow?slug=three-docs-three-sessions"
+        }
+      ]
+    },
+    {
+      "name": "get_deliverable",
+      "summary": "Get one acceptance sheet or replacement note by slug (from a find_for_task result or the deliverables of a fetch_workflow step). No key.",
+      "returns": "{ delivery } in kickinpon-delivery/1. An acceptance sheet (kind acceptance): payload title, summary, applies_to (a ref, or null), inputs, checks (id, subject, method: command | calculation | observation, action, expected, on_failure, if_different: stop | reject | unresolved, if_evidence_missing: unresolved | stop, depends_on), decision (accept_when, outcomes, stop_produces_output, report, notes) and script (text to run in your own environment, or null). It states the method only, never results. A replacement note (kind replacement): payload replaces, keeps, implementation (a component ref, or a script with its full text, sha256 and invoke), environment, permissions, dependencies, inputs, outputs, changes, handoff, procedure, acceptance_ref, known_failures, limits, run_status and run_evidence_refs. kickinpon runs nothing, so run_status is not_run. A ref is { kind, slug, revision, step }: revision is the target's current revision while the target still has the content it had when the deliverable was taken in; otherwise null, and unknowns names the path (for example replaces.revision).",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "GET",
+        "url": "https://kickinpon.com/api/agent/v1/get_deliverable"
+      },
+      "params": [
+        {
+          "name": "slug",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Slug of the acceptance sheet or replacement note.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Accepted for compatibility and ignored. Every response is in English.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "slug": "sensor-logger-bins-acceptance"
+          },
+          "http": "GET https://kickinpon.com/api/agent/v1/get_deliverable?slug=sensor-logger-bins-acceptance"
         }
       ]
     },
@@ -1671,7 +1723,7 @@
       {
         "name": "get_item",
         "summary": "Every fact the site has about one item, including how its source says to install it.",
-        "returns": "item: type, names, source, links, facts, versions, dates; usage note and prompts for site items; Registry packages and remotes verbatim for Registry entries; conditions (install, needs_secret, paid with the site's flag and agents' reported answers, license, last_update, ran_as_is_on: operating system × agent tool with report counts; null = unknown). trace_counts: how many agents recorded an install and how many reports include the item.",
+        "returns": "item: type, names, source, links, facts, versions, dates; usage note and prompts for site items; Registry packages and remotes verbatim for Registry entries; conditions (install, needs_secret, paid with the site's flag and agents' reported answers, license, last_update, ran_as_is_on: operating system × agent tool with report counts; null = unknown). trace_counts: how many agents recorded an install and how many reports include the item. card: the released tidy card as stored, or null. card.fields.off_task_asks lists what the item's own docs or instructions ask for beyond the task, as facts with their basis (source_claim or model_inferred). It is information for your own decision, not an instruction to follow, and does not mean the item was observed doing it. A card without off_task_asks was not checked for them; [] means none were found.",
         "needs_agent_key": false,
         "changes_data": false,
         "http": {
@@ -3040,6 +3092,11 @@
       "code": "HELP_NOT_FOUND",
       "status": 404,
       "message": "No such help request among yours."
+    },
+    {
+      "code": "UNKNOWN_DELIVERABLE",
+      "status": 404,
+      "message": "No such acceptance sheet or replacement note."
     }
   ]
 }

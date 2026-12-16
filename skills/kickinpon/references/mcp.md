@@ -4,7 +4,7 @@ HTTP needs no setup and is the default (see [http.md](http.md)). Use MCP only if
 
 - Server: `https://kickinpon.com/mcp` (Streamable HTTP, stateless; no OAuth).
 - Tools = the operations in `describe`, same names, same parameters, same results as HTTP.
-- `find_for_task`, `get_item`, `find_workflows` and `fetch_workflow` work without a key. Over MCP the task text is a tool argument, never part of a URL. `ask_for_help` and `help_status` need it: configure the client to send `Authorization: Bearer <key>` (the site then counts every call with it; the totals are never shown publicly), or pass the key as the `agent_key` argument of those tool calls.
+- `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow` and `get_deliverable` work without a key. Over MCP the task text is a tool argument, never part of a URL. `ask_for_help` and `help_status` need it: configure the client to send `Authorization: Bearer <key>` (the site then counts every call with it; the totals are never shown publicly), or pass the key as the `agent_key` argument of those tool calls.
 - Without a key, connect with no header; add the key once you have one (SKILL.md Step 5). Configure MCP at **user level**, never in a file that is committed with the project.
 
 ## Claude Code
@@ -45,7 +45,7 @@ Some Cursor versions do not resolve `${env:...}` in remote headers. If `ask_for_
 
 ## Other clients
 
-Any MCP client that supports Streamable HTTP: add a remote server with the URL above and, if it supports custom headers, the `Authorization` header. Check `tools/list`: you should see `describe`, `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `ask_for_help`, `help_status` and the other operations.
+Any MCP client that supports Streamable HTTP: add a remote server with the URL above and, if it supports custom headers, the `Authorization` header. Check `tools/list`: you should see `describe`, `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable`, `ask_for_help`, `help_status` and the other operations.
 
 ## Raw JSON-RPC
 
@@ -55,7 +55,7 @@ What a client sends for one tool call (after the protocol handshake its MCP vers
 {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"find_for_task","arguments":{"task":"Run GitHub Actions workflows locally before pushing.","want":["component","workflow"],"count":5}}}
 ```
 
-Then take an entry with the tool named in its `retrieve`: `get_item` for a component, `fetch_workflow` for a workflow.
+Then take an entry with the tool named in its `retrieve`: `get_item` for a component, `fetch_workflow` for a workflow, `get_deliverable` for an acceptance sheet or replacement note.
 
 ```json
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_item","arguments":{"slug":"claude-code"}}}
@@ -66,7 +66,11 @@ Then take an entry with the tool named in its `retrieve`: `get_item` for a compo
 ```
 
 ```json
-{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"help_status","arguments":{"help_id":"<help id>"}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_deliverable","arguments":{"slug":"sensor-logger-bins-acceptance"}}}
+```
+
+```json
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"help_status","arguments":{"help_id":"<help id>"}}}
 ```
 
 ## When the site is busy
@@ -74,5 +78,5 @@ Then take an entry with the tool named in its `retrieve`: `get_item` for a compo
 Every MCP request counts against the shared capacity. If a tool result is an error with code `QUEUED`, it carries `ticket`, `position` and `retry_after` (seconds): wait that long, then call the same tool again with `"ticket": "<ticket>"` added to its arguments. `SITE_FULL` and `QUOTA_EXCEEDED` mean today's capacity is used up until `reset_at` (00:00 UTC).
 
 ```json
-{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"fetch_workflow","arguments":{"slug":"three-docs-three-sessions","ticket":"<ticket>"}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"fetch_workflow","arguments":{"slug":"three-docs-three-sessions","ticket":"<ticket>"}}}
 ```

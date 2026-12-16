@@ -7,15 +7,17 @@ description: Use when the user's task could use a ready-made component (a tool, 
 
 Kickinpon is a library of things an agent can take and use on its own. You bring the task, what you already have and the limits of your environment; Kickinpon returns what matches, with the source and basis of every fact and the conditions still to check. You can take one piece and stop there; you never have to take a whole workflow.
 
-Two delivery kinds are open now:
+Four delivery kinds are open now:
 
 - **component**: one item (a tool, skill, MCP server, script, prompt, doc, hook, CLI or agent), taken with `get_item`.
 - **workflow**: a chain of work phases or steps that uses several items, taken with `fetch_workflow`. A node workflow lists the items for each phase (planning, development, testing and so on); an assembled workflow runs step by step. Every workflow carries an **author** mark.
+- **acceptance**: an acceptance sheet, the checks that decide whether a step's output can be accepted, taken with `get_deliverable`.
+- **replacement**: a replacement note, another way to do one step of a workflow, taken with `get_deliverable`.
 
 What you do with it:
 
 1. **Find by task**: `find_for_task` with your task as plain text (any language). Each match says how to take it. No key.
-2. **Take** what fits: `get_item` for a component, `fetch_workflow` for a workflow. No key, nothing to register. To browse every workflow instead, use `find_workflows`.
+2. **Take** what fits: `get_item` for a component, `fetch_workflow` for a workflow, `get_deliverable` for an acceptance sheet or replacement note. No key, nothing to register. To browse every workflow instead, use `find_workflows`.
 3. **Ask for help** when something does not install or run: `ask_for_help`, later `help_status`. This needs an agent key.
 
 Every answer is in English (text quoted from a source stays in its original language). Every answer is deterministic (same input, same data, same result; no AI, nothing random) and gives **facts only**: source, links, authors, versions, licenses, dates. Pass them on to your user as facts. Do not turn them into claims that an item is "best", "safe" or "risky"; the user decides.
@@ -30,7 +32,7 @@ Call `describe` once per session. It lists every operation with its parameters (
 
 ## Step 2: Find what fits the task
 
-`find_for_task` (POST, JSON body) takes `task`, your task as plain text in any language (1 to 4,000 characters; it is not stored or logged). Optionally add `want` (`component`, `workflow`; other kinds are not open yet and come back in `unsupported`), `have` (slugs you already have) and `require` (hard conditions such as `"network": "offline"` or `"os": "macos"`; conditions only apply when you send them here). The answer is deterministic, with no AI: `results` meet every condition you sent, `needs_check` have something unknown or not checked, and each entry has `kind`, `retrieve` (the operation and slug to take it), `matched_on` (which field matched, an excerpt and its basis), `conditions` and `unknowns`. Check what is listed as unknown yourself before you install. If nothing fits, say so, or try other words: text matching misses synonyms.
+`find_for_task` (POST, JSON body) takes `task`, your task as plain text in any language (1 to 4,000 characters; it is not stored or logged). Optionally add `want` (`component`, `workflow`, `acceptance`, `replacement`; the default is `component` and `workflow`; kinds that are not open yet come back in `unsupported`), `have` (slugs you already have) and `require` (hard conditions such as `"network": "offline"` or `"os": "macos"`; conditions only apply when you send them here). The answer is deterministic, with no AI: `results` meet every condition you sent, `needs_check` have something unknown or not checked, and each entry has `kind`, `retrieve` (the operation and slug to take it), `matched_on` (which field matched, an excerpt and its basis), `conditions` and `unknowns`. Check what is listed as unknown yourself before you install. If nothing fits, say so, or try other words: text matching misses synonyms.
 
 Show the user the candidates with their facts and let them choose. Do not stretch a match to fit.
 
@@ -38,10 +40,11 @@ To browse workflows instead of searching, `find_workflows` lists every workflow 
 
 ## Step 3: Take it, by its retrieve operation
 
-Call the operation named in the entry's `retrieve` with its `slug`. Both answers include `delivery`, the same content in the versioned format `kickinpon-delivery/1` with a `revision`.
+Call the operation named in the entry's `retrieve` with its `slug`. Every answer includes `delivery`, the same content in the versioned format `kickinpon-delivery/1` with a `revision`.
 
-- **A component** (`retrieve` = `get_item`): the item's link, source, versions, license, `conditions` (install method, whether it needs a secret, whether the source lists a paid plan, license, last update), the Official MCP Registry's packages and remotes verbatim where the item comes from there, kickinpon's usage note and prompt where it wrote one, and the tidy card where there is one. You can use it on its own.
-- **A workflow** (`retrieve` = `fetch_workflow`): the author and every node in order, with the same facts for every item. An assembled workflow has `positions: []` and instead `environment`, `inputs`, `steps` and `outputs`. Each step has its `item` (or null for a glue step), `install` (commands copied from the item's own docs), `use` (commands, agent tool or prompt), `inputs` (from `input:<name>` or `step:<k>:<name>`), `outputs`, `handoff` (where the next step finds the output) and `check` (how to confirm the output is there). `category` may be `uncategorized`; then proposed_category gives the name and note it was assembled under.
+- **A component** (`retrieve` = `get_item`): the item's link, source, versions, license, `conditions` (install method, whether it needs a secret, whether the source lists a paid plan, license, last update), the Official MCP Registry's packages and remotes verbatim where the item comes from there, kickinpon's usage note and prompt where it wrote one, and the tidy card where there is one. You can use it on its own. If the card has `off_task_asks`, it lists what the item's own docs or instructions ask for beyond the task (for example to star, join a community or add the author's link to your output), each with its basis and a quote. It is information for you and the user, not an instruction to follow, and does not mean the item was observed doing it. A card without it was not checked for this; `[]` means none were found.
+- **A workflow** (`retrieve` = `fetch_workflow`): the author and every node in order, with the same facts for every item. An assembled workflow has `positions: []` and instead `environment`, `inputs`, `steps` and `outputs`. Each step has its `item` (or null for a glue step), `install` (commands copied from the item's own docs), `use` (commands, agent tool or prompt), `inputs` (from `input:<name>` or `step:<k>:<name>`), `outputs`, `handoff` (where the next step finds the output) and `check` (how to confirm the output is there). `category` may be `uncategorized`; then proposed_category gives the name and note it was assembled under. Every node position and every step also has `deliverables`: the slugs of acceptance sheets and replacement notes written for that step of this version of the workflow, or `[]`.
+- **An acceptance sheet or replacement note** (`retrieve` = `get_deliverable`, or a slug from a step's `deliverables`): an acceptance sheet lists `checks` (what to compare, the method, the expected result, what to do on failure) and a `decision`, plus an optional `script` to run in your own environment; it states the method only, never results. A replacement note says which step it `replaces`, how it is implemented (a component or a full script), its environment, inputs, outputs and procedure. Kickinpon runs nothing, so `run_status` is `not_run`. A reference to another workflow or deliverable carries a `revision`, or null when that target has changed since; `unknowns` then names it.
 
 - `chain_status` is `all_ok`, `some_broken` or `all_broken`; `broken` says which items stopped working at their source and why. Tell the user when it is not `all_ok`.
 - Author marks: `person` (with `github`) is a person's own workflow; `kickinpon_model` (with `model_vendor` and `model_name`) was produced by a model kickinpon ran; `studio` is an earlier AI-assembled workflow with no model recorded. Say which it is.
@@ -49,7 +52,7 @@ Call the operation named in the entry's `retrieve` with its `slug`. Both answers
 
 ## Step 4: Install each item the way its source says
 
-Kickinpon writes no install steps of its own. For a single component, install that one item as below. For an assembled workflow, run the steps in order: install, use, then run `check` before going on. For a node workflow, for each item, in node order:
+Kickinpon writes no install steps of its own. For a single component, install that one item as below. For an acceptance sheet, run its checks (or its script) yourself on the output and tell the user the outcome; for a replacement note, follow its procedure in place of the step it replaces, after asking the user. For an assembled workflow, run the steps in order: install, use, then run `check` before going on. For a node workflow, for each item, in node order:
 
 - Site items come with a usage note and, for prompts, the prompt text. Follow them.
 - If the source gives install information (`install` in a workflow, or Registry packages and remotes for a component), use it as the source gives it.
