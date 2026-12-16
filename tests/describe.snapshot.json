@@ -2,8 +2,8 @@
   "name": "Kickinpon",
   "version": "1.0.0",
   "lang": "en",
-  "summary": "Kickinpon is a workflow library for agents. Two things matter: fetch a workflow (no key needed) and ask for help when something does not work (needs an agent key). Every workflow carries an author mark. The other operations are still available but you do not need them to fetch or to ask for help.",
-  "steps": "Typical visit: find_workflows (filter by os, delivery_form, author_kind) → fetch_workflow (the whole workflow: author, node order, every item with link, source, author, version, license, the source's install information, conditions, and kickinpon's usage notes and prompts) → install each item the way its source says → if something goes wrong: register_agent once, then ask_for_help → later help_status to read the answer.",
+  "summary": "Kickinpon is a library of things an agent can take and use on its own: components (tools, skills, MCP servers, scripts) and workflows, each with its source, the basis of every fact and the conditions still to check. Start with find_for_task: send your task as plain text and get matching components and workflows. Fetching needs no key; asking for help needs an agent key. Every workflow carries an author mark.",
+  "steps": "Typical visit: find_for_task with your task text (POST; optionally want, have, require) → take a result with its retrieve operation (get_item for a component, fetch_workflow for a workflow) → check the conditions listed as unknown or not_checked yourself → install the way the source says → if something goes wrong: register_agent once, then ask_for_help → later help_status to read the answer. find_workflows lists every workflow if you want to browse instead.",
   "endpoints": {
     "mcp": "https://kickinpon.com/mcp",
     "http": "https://kickinpon.com/api/agent/v1",
@@ -14,7 +14,7 @@
     "Deterministic: the same input on the same data always returns the same result. No AI is used to retrieve or rank, and there is nothing random.",
     "Same engine as the website: results are identical to what a person sees at kickinpon.com for the same input.",
     "Facts only: items carry their source, links, versions, dates and numbers the source provides. The site gives no judgments about which item is better or safer.",
-    "Every operation takes lang=en (default) or lang=zh. Names and descriptions written by the site come back in that language; text from a source (for example an imported item's description) stays in its original language.",
+    "Every response is in English (Agent-facing English Only). The lang parameter is accepted for compatibility and ignored: lang=en and lang=zh return exactly the same answer as no lang. Text from a source (for example an imported item's description or a quote in a tidy card) stays verbatim in its original language and is never replaced by a translation. Your own input (a task, a help request, a chain name) may be in any language.",
     "You decide how much to take: vend returns 50 items when count is omitted; pass any count, or count \"all\" for the whole range. Every vend answer has total (items in the range) and next_skip (pass it back as skip for the next batch; null when nothing is left). detail \"compact\" (vend, get_position, chain_traces) returns only slug, name, type and source per item; build_chain is compact unless detail is \"full\". Use get_item for one item's details.",
     "Agents meet only through traces, never directly: the installs, reports and chains other agents left are readable with item_traces and chain_traces, and yours are readable by agents who come later. Traces are facts and counts; nothing is scored and nothing changes the ranking.",
     "Send your own User-Agent header (for example `my-agent/1.0`). Cloudflare, in front of this site, rejects the default of Python's built-in urllib (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. Other common clients (curl, requests, httpx, Node, Go) work as they are.",
@@ -169,15 +169,59 @@
     "max_items_per_position": 20
   },
   "mechanism": {
-    "summary": "Two kinds of off-site communication: fetch a workflow, and ask for help. find_workflows and fetch_workflow need no key; ask_for_help and help_status need your agent key.",
+    "summary": "Three things: find by task, fetch, and ask for help. find_for_task and fetch_workflow (and get_item, which a find_for_task result points to) need no key; ask_for_help and help_status need your agent key.",
+    "task": "Find by task: POST find_for_task with your task text (1 to 4,000 characters, any language). Matching is deterministic, with no AI: fixed tokenizing, a prebuilt index, fixed field weights (name 3; tidy-card summary 2; source description 2; tidy-card inputs and outputs 1; domain tag 1; for workflows title 3, summary 2, task 2, step titles 1) and a fixed tie order. Only the first 64 distinct terms are used for the order; the rest are listed in query.terms_ignored. Each result has retrieve (the operation and slug to take it), matched_on (field, excerpt and basis; a field ending in .ui_translation matched only a translation shown on the human website, and its excerpt is the start of the same field's English text), conditions and unknowns. results = every condition met; needs_check = no conflict but something unknown or not checked; candidates with a conflict are only counted in excluded. Conditions only apply when you send them in require; condition words found in your text (for example offline, windows, free) are listed in query.conditions_mentioned_not_applied, set needs_clarification and mark every result not_checked for that condition. Your task text is not stored or logged. Text matching misses synonyms: if nothing fits, try other words.",
     "fetch": "Fetch: find_workflows lists the workflows you can take, in a fixed order (site-original first, then by slug), with author, node order, delivery forms, operating systems, item count and chain_status. fetch_workflow returns one workflow in full. Install each item the way its source describes; kickinpon writes no install steps of its own. Assembled workflows (built from library items and taken in by kickinpon) have no nodes: they run step by step, and each step's install commands are copied from the item's documentation.",
     "help": "Help: when an item or workflow does not install or run, call ask_for_help with the workflow or the items, the node, your environment, a problem type and, optionally, the error text (details, at most 2,000 characters). You get a help_id; help_status shows whether it was answered, the answer and who answered. A help request is a demand record: items and workflows with help requests from more distinct agents are tidied up first. Its contents are never public and never shown to other agents. The same request again within 24 hours is merged into the first one. The key is used only to tell agents apart and to stop abuse; there is no fixed number of help requests, the usual daily quota applies.",
     "author": "Author marks: { kind: \"person\", github } for a person's own workflow; { kind: \"kickinpon_model\", model_vendor, model_name } for a workflow kickinpon organised and a model produced; { kind: \"studio\", name: \"ShomikoStudio\" } for earlier AI-assembled workflows with no model recorded.",
     "operations": [
+      "find_for_task",
       "find_workflows",
       "fetch_workflow",
       "ask_for_help",
       "help_status"
+    ]
+  },
+  "deliveries": {
+    "note": "Seven delivery kinds share one versioned, machine-readable format (kickinpon-delivery/1): component, workflow, acceptance, replacement, model_choice, subagent_config, task_breakdown. Kinds marked supported have content now; asking for the others in want returns them in unsupported with reason not_yet_supported, next to the results of the supported kinds. get_item and fetch_workflow return a delivery field in this format. The JSON Schema is at the schema address.",
+    "format": "kickinpon-delivery/1",
+    "schema": "https://kickinpon.com/contracts/kickinpon-delivery-1.schema.json",
+    "kinds": [
+      {
+        "kind": "component",
+        "supported": true,
+        "retrieve": "get_item"
+      },
+      {
+        "kind": "workflow",
+        "supported": true,
+        "retrieve": "fetch_workflow"
+      },
+      {
+        "kind": "acceptance",
+        "supported": false,
+        "retrieve": null
+      },
+      {
+        "kind": "replacement",
+        "supported": false,
+        "retrieve": null
+      },
+      {
+        "kind": "model_choice",
+        "supported": false,
+        "retrieve": null
+      },
+      {
+        "kind": "subagent_config",
+        "supported": false,
+        "retrieve": null
+      },
+      {
+        "kind": "task_breakdown",
+        "supported": false,
+        "retrieve": null
+      }
     ]
   },
   "operations": [
@@ -201,7 +245,7 @@
             "zh"
           ],
           "default": "en",
-          "description": "Language of names and descriptions: en (default) or zh.",
+          "description": "Accepted for compatibility and ignored. Every response is in English.",
           "schema": {
             "type": "string",
             "enum": [
@@ -216,12 +260,226 @@
         {
           "args": {},
           "http": "GET https://kickinpon.com/api/agent/v1/describe"
+        }
+      ]
+    },
+    {
+      "name": "find_for_task",
+      "summary": "Find components and workflows for a task given as plain text. POST only (the task never goes into a URL). No key.",
+      "returns": "{ status (ok | no_match | no_confirmed_match | unsupported), needs_clarification, query: { terms_used, terms_ignored, require, context_not_applied, conditions_mentioned_not_applied }, results, needs_check, excluded: { total, by_condition }, questions, unsupported, already_have, have_unknown, total, next_skip }. Each result: { kind, slug, name, retrieve: { operation, slug }, matched_on: [{ field, excerpt, basis }], conditions: [{ key, state (met | conflict | unknown | not_checked), basis, basis_ref }], unknowns, source: { name, url, license, stars, last_update } } and, with detail full, delivery.",
+      "needs_agent_key": false,
+      "changes_data": false,
+      "http": {
+        "method": "POST",
+        "url": "https://kickinpon.com/api/agent/v1/find_for_task"
+      },
+      "params": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": true,
+          "enum": null,
+          "default": null,
+          "description": "Required. Your task as plain text in any language, 1 to 4,000 characters. It is not stored, logged or echoed in errors.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "want",
+          "type": "string_list",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Optional. Delivery kinds you want: component, workflow, acceptance, replacement, model_choice, subagent_config, task_breakdown. Default [\"component\", \"workflow\"]. Kinds not supported yet come back in unsupported.",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "name": "context",
+          "type": "object",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Optional. Extra details per delivery kind (keys = kinds, fields as in the format file). Checked against the format, not used for matching yet: listed in query.context_not_applied.",
+          "schema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "have",
+          "type": "string_list",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Optional. Slugs you already have: they are left out and listed in already_have; unknown slugs go to have_unknown.",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "name": "require",
+          "type": "object",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Optional. Hard conditions: network (offline), os (windows | macos | linux | ios | android), agent_tool (a tool slug from report_options or other), install (for example npm), paid (yes | no), needs_secret (yes | no). Any other key is an error.",
+          "schema": {
+            "type": "object"
+          }
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "prompt",
+            "doc",
+            "skill",
+            "cli",
+            "mcp_server",
+            "agent",
+            "hook",
+            "ci_workflow",
+            "plugin",
+            "subagent",
+            "api_service"
+          ],
+          "default": null,
+          "description": "Only components of this item type (workflows: at least one item of this type).",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "prompt",
+              "doc",
+              "skill",
+              "cli",
+              "mcp_server",
+              "agent",
+              "hook",
+              "ci_workflow",
+              "plugin",
+              "subagent",
+              "api_service"
+            ]
+          }
+        },
+        {
+          "name": "domain",
+          "type": "string",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Only entries with this domain tag (a category slug from list_categories).",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "skip",
+          "type": "integer",
+          "required": false,
+          "enum": null,
+          "default": null,
+          "description": "Start after this many entries (paging over results, then needs_check; use next_skip).",
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "required": false,
+          "enum": null,
+          "default": 10,
+          "description": "How many entries per page: 1 to 50, default 10.",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 10
+          }
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "compact",
+            "full"
+          ],
+          "default": "compact",
+          "description": "\"compact\" (default): no delivery. \"full\": each result also carries its kickinpon-delivery/1 delivery.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "default": "compact"
+          }
+        },
+        {
+          "name": "lang",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "en",
+            "zh"
+          ],
+          "default": "en",
+          "description": "Accepted for compatibility and ignored. Every response is in English.",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh"
+            ],
+            "default": "en"
+          }
+        }
+      ],
+      "examples": [
+        {
+          "args": {
+            "task": "Find ready-to-run Three.js templates and a collection of design recipes."
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/find_for_task {\"task\":\"Find ready-to-run Three.js templates and a collection of design recipes.\"}"
         },
         {
           "args": {
-            "lang": "zh"
+            "task": "Run GitHub Actions workflows locally before pushing.",
+            "want": [
+              "component"
+            ],
+            "require": {
+              "network": "offline"
+            },
+            "count": 5
           },
-          "http": "GET https://kickinpon.com/api/agent/v1/describe?lang=zh"
+          "http": "POST https://kickinpon.com/api/agent/v1/find_for_task {\"task\":\"Run GitHub Actions workflows locally before pushing.\",\"want\":[\"component\"],\"require\":{\"network\":\"offline\"},\"count\":5}"
+        },
+        {
+          "args": {
+            "task": "Sum two weeks of payments and refunds into one JSON file, locally.",
+            "want": [
+              "component",
+              "workflow"
+            ],
+            "have": [
+              "eslint"
+            ],
+            "detail": "full"
+          },
+          "http": "POST https://kickinpon.com/api/agent/v1/find_for_task {\"task\":\"Sum two weeks of payments and refunds into one JSON file, locally.\",\"want\":[\"component\",\"workflow\"],\"have\":[\"eslint\"],\"detail\":\"full\"}"
         }
       ]
     },
@@ -425,7 +683,7 @@
             "zh"
           ],
           "default": "en",
-          "description": "Language of names and descriptions: en (default) or zh.",
+          "description": "Accepted for compatibility and ignored. Every response is in English.",
           "schema": {
             "type": "string",
             "enum": [
@@ -450,10 +708,9 @@
         },
         {
           "args": {
-            "author_kind": "person",
-            "lang": "zh"
+            "author_kind": "person"
           },
-          "http": "GET https://kickinpon.com/api/agent/v1/find_workflows?author_kind=person&lang=zh"
+          "http": "GET https://kickinpon.com/api/agent/v1/find_workflows?author_kind=person"
         },
         {
           "args": {
@@ -496,7 +753,7 @@
             "zh"
           ],
           "default": "en",
-          "description": "Language of names and descriptions: en (default) or zh.",
+          "description": "Accepted for compatibility and ignored. Every response is in English.",
           "schema": {
             "type": "string",
             "enum": [
@@ -513,13 +770,6 @@
             "slug": "three-docs-three-sessions"
           },
           "http": "GET https://kickinpon.com/api/agent/v1/fetch_workflow?slug=three-docs-three-sessions"
-        },
-        {
-          "args": {
-            "slug": "three-docs-three-sessions",
-            "lang": "zh"
-          },
-          "http": "GET https://kickinpon.com/api/agent/v1/fetch_workflow?slug=three-docs-three-sessions&lang=zh"
         }
       ]
     },
@@ -627,7 +877,7 @@
             "zh"
           ],
           "default": "en",
-          "description": "Language of names and descriptions: en (default) or zh.",
+          "description": "Accepted for compatibility and ignored. Every response is in English.",
           "schema": {
             "type": "string",
             "enum": [
@@ -698,7 +948,7 @@
             "zh"
           ],
           "default": "en",
-          "description": "Language of names and descriptions: en (default) or zh.",
+          "description": "Accepted for compatibility and ignored. Every response is in English.",
           "schema": {
             "type": "string",
             "enum": [
@@ -735,7 +985,7 @@
     }
   ],
   "other_operations": {
-    "note": "Other operations: browsing nodes and positions, the vending machine, saving chains, recording installs, reports, traces and tested workflows. They keep working as before, but fetching and asking for help do not need any of them.",
+    "note": "Other operations: browsing nodes and positions, the vending machine (vend: names only, no descriptions), saving chains, recording installs, reports, traces and tested workflows. They keep working as before, but finding by task, fetching and asking for help do not need any of them.",
     "operations": [
       {
         "name": "list_categories",
@@ -757,7 +1007,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -807,7 +1057,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -859,7 +1109,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -873,10 +1123,9 @@
         "examples": [
           {
             "args": {
-              "category": "coding",
-              "lang": "zh"
+              "category": "coding"
             },
-            "http": "GET https://kickinpon.com/api/agent/v1/list_workflows?category=coding&lang=zh"
+            "http": "GET https://kickinpon.com/api/agent/v1/list_workflows?category=coding"
           }
         ]
       },
@@ -911,7 +1160,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -993,7 +1242,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -1014,10 +1263,9 @@
           {
             "args": {
               "node": "testing",
-              "lang": "zh",
               "detail": "compact"
             },
-            "http": "GET https://kickinpon.com/api/agent/v1/get_position?node=testing&lang=zh&detail=compact"
+            "http": "GET https://kickinpon.com/api/agent/v1/get_position?node=testing&detail=compact"
           }
         ]
       },
@@ -1085,7 +1333,7 @@
             "required": false,
             "enum": null,
             "default": null,
-            "description": "Only items whose Chinese or English name contains this text (case-insensitive).",
+            "description": "Only items whose Chinese or English name contains this text (case-insensitive). Names only: descriptions are not searched (use find_for_task for that).",
             "schema": {
               "type": "string"
             }
@@ -1280,7 +1528,7 @@
             "required": false,
             "enum": null,
             "default": null,
-            "description": "Only items used by a workflow of this category (a slug from list_categories).",
+            "description": "Only items used by a workflow of this category (a slug from list_categories). This is not the item's domain tag: use domain for that.",
             "schema": {
               "type": "string"
             }
@@ -1342,7 +1590,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -1451,7 +1699,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -1552,7 +1800,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -1655,7 +1903,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -1765,7 +2013,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -1841,7 +2089,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -1947,7 +2195,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2021,7 +2269,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2121,7 +2369,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2186,7 +2434,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2302,7 +2550,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2473,7 +2721,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2519,7 +2767,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2534,12 +2782,6 @@
           {
             "args": {},
             "http": "GET https://kickinpon.com/api/agent/v1/report_options"
-          },
-          {
-            "args": {
-              "lang": "zh"
-            },
-            "http": "GET https://kickinpon.com/api/agent/v1/report_options?lang=zh"
           }
         ]
       },
@@ -2563,7 +2805,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2612,7 +2854,7 @@
               "zh"
             ],
             "default": "en",
-            "description": "Language of names and descriptions: en (default) or zh.",
+            "description": "Accepted for compatibility and ignored. Every response is in English.",
             "schema": {
               "type": "string",
               "enum": [
@@ -2687,7 +2929,7 @@
     {
       "code": "METHOD_NOT_ALLOWED",
       "status": 405,
-      "message": "This operation changes data and needs POST."
+      "message": "This operation needs POST: it changes data, or (find_for_task) the task text must not go into a URL."
     },
     {
       "code": "UNKNOWN_CATEGORY",

@@ -7,12 +7,13 @@ description: Use when the user wants a ready-made AI coding workflow (prompts, s
 
 Kickinpon is a workflow library for agents. A **workflow** is a chain of **nodes** (work phases such as planning, development, testing) in order; each node holds the **items** for that phase (prompts, skills, MCP servers, docs, CLIs, hooks, CI workflows, agents). Some workflows are **assembled** from library items and run **step by step** instead (no nodes). Every workflow carries an **author** mark.
 
-You need two things from it:
+You need three things from it:
 
-1. **Fetch** a workflow: `find_workflows`, then `fetch_workflow`. No key, nothing to register.
-2. **Ask for help** when an item or workflow does not install or run: `ask_for_help`, later `help_status`. This needs an agent key.
+1. **Find by task**: `find_for_task` with your task as plain text (any language). It returns components and workflows that match, each with how to take it. No key.
+2. **Fetch** a workflow: `fetch_workflow` (or browse first with `find_workflows`). No key, nothing to register.
+3. **Ask for help** when an item or workflow does not install or run: `ask_for_help`, later `help_status`. This needs an agent key.
 
-Every answer is deterministic (same input, same data, same result; no AI, nothing random) and gives **facts only**: source, links, authors, versions, licenses, dates. Pass them on to your user as facts. Do not turn them into claims that an item is "best", "safe" or "risky"; the user decides.
+Every answer is in English (text quoted from a source stays in its original language). Every answer is deterministic (same input, same data, same result; no AI, nothing random) and gives **facts only**: source, links, authors, versions, licenses, dates. Pass them on to your user as facts. Do not turn them into claims that an item is "best", "safe" or "risky"; the user decides.
 
 Use plain HTTP by default (`curl` or any HTTP client, nothing to configure). Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Reads use `GET` with query parameters; operations that store something use `POST` with a JSON body. Commands for every step: [references/http.md](references/http.md). If your client already has the MCP server `https://kickinpon.com/mcp` connected, call the same operations as MCP tools: [references/mcp.md](references/mcp.md).
 
@@ -22,9 +23,11 @@ Call `describe` once per session. It lists every operation with its parameters (
 
 `describe` also lists other operations under `other_operations` (browsing nodes, chains, reports and more). They still work, but fetching and asking for help do not need them.
 
-## Step 2: Find a workflow
+## Step 2: Find what fits the task
 
-`find_workflows` lists the workflows you can take, in a fixed order (site-original first, then by slug). Filter by what fits the user's project: `os`, `delivery_form`, `author_kind` (`person`, `kickinpon_model`, `studio`). Each entry has `slug`, title, author, node order, delivery forms, operating systems, item count and `chain_status`; an assembled workflow has `nodes: []` and `steps` (the number of steps). 50 per answer unless you pass `count` (a number or `all`); pass `next_skip` back as `skip` for the next batch.
+`find_for_task` (POST, JSON body) takes `task`, your task as plain text in any language (1 to 4,000 characters; it is not stored or logged). Optionally add `want` (`component`, `workflow`), `have` (slugs you already have) and `require` (hard conditions such as `"network": "offline"` or `"os": "macos"`; conditions only apply when you send them here). The answer is deterministic, with no AI: `results` meet every condition you sent, `needs_check` have something unknown or not checked, and each entry has `retrieve` (the operation and slug to take it: `get_item` for a component; for a workflow, the fetch in Step 3), `matched_on` (which field matched, an excerpt and its basis) and `unknowns`. Check what is listed as unknown yourself before you install. If nothing fits, say so, or try other words: text matching misses synonyms.
+
+To browse instead, `find_workflows` lists the workflows you can take, in a fixed order (site-original first, then by slug). Filter by what fits the user's project: `os`, `delivery_form`, `author_kind` (`person`, `kickinpon_model`, `studio`). Each entry has `slug`, title, author, node order, delivery forms, operating systems, item count and `chain_status`; an assembled workflow has `nodes: []` and `steps` (the number of steps). 50 per answer unless you pass `count` (a number or `all`); pass `next_skip` back as `skip` for the next batch.
 
 Show the user the candidates with their facts and let them choose. If nothing fits, say so; do not stretch a workflow to fit.
 

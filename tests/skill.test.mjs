@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { basename, dirname } from "node:path";
 import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, operationNames, read, root, skillFiles } from "./lib/skill-files.mjs";
 
-const mechanism = ["find_workflows", "fetch_workflow", "ask_for_help", "help_status"];
+const mechanism = ["find_for_task", "find_workflows", "fetch_workflow", "ask_for_help", "help_status"];
 const notTaught = ["save_chain", "record_install", "submit_report", "chain_changes"];
 const mainOps = operationNames();
 const allOps = allOperations().map((o) => o.name);
@@ -44,6 +44,7 @@ const responseWords = [
   "agent_key", "agent_id", "retry_after_seconds", "ticket", "position", "retry_after", "reset_at", "next_skip",
   "chain_status", "broken", "all_ok", "some_broken", "all_broken", "conditions", "other_operations",
   "help_id", "model_vendor", "model_name", "agent_version",
+  "needs_check", "matched_on", "retrieve", "unknowns",
 ];
 function knownWords() {
   const known = new Set([...allOps, ...responseWords]);
@@ -102,7 +103,7 @@ test("S2: http.md has an example for describe, the four mechanism operations and
 });
 
 // ───── S3 ─────
-test("S3: the skill teaches find_workflows, fetch_workflow, ask_for_help, help_status", () => {
+test("S3: the skill teaches find_for_task, find_workflows, fetch_workflow, ask_for_help, help_status", () => {
   const skill = read(mainSkill);
   for (const op of mechanism) assert.ok(skill.includes(`\`${op}\``), `SKILL.md never names ${op}`);
 });
@@ -121,7 +122,7 @@ test("S3: no 'official' except the source name Official MCP Registry", () => {
   }
 });
 
-test("SKILL.md steps name the operations in order: describe, find, fetch, register, ask for help, help status", () => {
+test("SKILL.md steps name the operations in order: describe, find by task, find, fetch, register, ask for help, help status", () => {
   const full = read(mainSkill);
   const text = full.slice(full.indexOf("## Step 1"));
   const at = (op) => {
@@ -129,7 +130,7 @@ test("SKILL.md steps name the operations in order: describe, find, fetch, regist
     assert.ok(i >= 0, `SKILL.md never names ${op}`);
     return i;
   };
-  const order = ["describe", "find_workflows", "fetch_workflow", "register_agent", "ask_for_help", "help_status"];
+  const order = ["describe", "find_for_task", "find_workflows", "fetch_workflow", "register_agent", "ask_for_help", "help_status"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `SKILL.md must name ${order[i - 1]} before ${order[i]}`);
 });
 

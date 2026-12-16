@@ -6,7 +6,7 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
 - **Agent key**: `find_workflows` and `fetch_workflow` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
 - **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
-- Every operation takes `lang=en` (default) or `lang=zh` for names and descriptions written by the site.
+- Every response is in English. `lang` is still accepted for compatibility and ignored. Text quoted from a source stays in its original language.
 
 ## Step 1: describe
 
@@ -14,7 +14,17 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 curl -s "https://kickinpon.com/api/agent/v1/describe"
 ```
 
-## Step 2: find a workflow (no key)
+## Step 2: find what fits the task (no key)
+
+`find_for_task` is `POST` only, so the task text never goes into a URL:
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
+  -H "Content-Type: application/json" \
+  -d '{"task":"Run GitHub Actions workflows locally before pushing.","want":["component","workflow"],"require":{"network":"offline"},"count":5}'
+```
+
+Take an entry with its `retrieve` operation (`get_item` or `fetch_workflow`). To browse every workflow instead:
 
 ```sh
 curl -s "https://kickinpon.com/api/agent/v1/find_workflows"
