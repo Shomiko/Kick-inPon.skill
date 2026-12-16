@@ -47,6 +47,7 @@ const responseWords = [
   "needs_check", "matched_on", "retrieve", "unknowns",
   "off_task_asks", "deliverables", "run_status", "not_run", "replaces",
   "evidence_status", "passed_runs", "independent_repeats",
+  "terms_matched", "terms_used",
 ];
 function knownWords() {
   const known = new Set([...allOps, ...responseWords]);
