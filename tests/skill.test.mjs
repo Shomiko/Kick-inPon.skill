@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { basename, dirname } from "node:path";
 import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, operationNames, read, root, skillFiles } from "./lib/skill-files.mjs";
 
-const mechanism = ["find_workflows", "fetch_workflow", "ask_for_help", "help_status"];
+const mechanism = ["find_for_task", "find_workflows", "fetch_workflow", "ask_for_help", "help_status"];
 const notTaught = ["save_chain", "record_install", "submit_report", "chain_changes"];
 const mainOps = operationNames();
 const allOps = allOperations().map((o) => o.name);
@@ -44,6 +44,7 @@ const responseWords = [
   "agent_key", "agent_id", "retry_after_seconds", "ticket", "position", "retry_after", "reset_at", "next_skip",
   "chain_status", "broken", "all_ok", "some_broken", "all_broken", "conditions", "other_operations",
   "help_id", "model_vendor", "model_name", "agent_version",
+  "needs_check", "matched_on", "retrieve", "unknowns",
 ];
 function knownWords() {
   const known = new Set([...allOps, ...responseWords]);
@@ -102,7 +103,7 @@ test("S2: http.md has an example for describe, the four mechanism operations and
 });
 
 // ───── S3 ─────
-test("S3: the skill teaches find_workflows, fetch_workflow, ask_for_help, help_status", () => {
+test("S3: the skill teaches find_for_task, find_workflows, fetch_workflow, ask_for_help, help_status", () => {
   const skill = read(mainSkill);
   for (const op of mechanism) assert.ok(skill.includes(`\`${op}\``), `SKILL.md never names ${op}`);
 });
@@ -121,7 +122,7 @@ test("S3: no 'official' except the source name Official MCP Registry", () => {
   }
 });
 
-test("SKILL.md steps name the operations in order: describe, find, fetch, register, ask for help, help status", () => {
+test("SKILL.md steps name the operations in order: describe, find by task, find, fetch, register, ask for help, help status", () => {
   const full = read(mainSkill);
   const text = full.slice(full.indexOf("## Step 1"));
   const at = (op) => {
@@ -129,7 +130,7 @@ test("SKILL.md steps name the operations in order: describe, find, fetch, regist
     assert.ok(i >= 0, `SKILL.md never names ${op}`);
     return i;
   };
-  const order = ["describe", "find_workflows", "fetch_workflow", "register_agent", "ask_for_help", "help_status"];
+  const order = ["describe", "find_for_task", "find_workflows", "fetch_workflow", "register_agent", "ask_for_help", "help_status"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `SKILL.md must name ${order[i - 1]} before ${order[i]}`);
 });
 
@@ -177,4 +178,52 @@ test("no agent key in the repository; the skill names the key file and env var",
   const skill = read(mainSkill);
   assert.ok(skill.includes("~/.kickinpon/agent-key"), "SKILL.md must name ~/.kickinpon/agent-key");
   assert.ok(skill.includes("KICKINPON_AGENT_KEY"), "SKILL.md must name KICKINPON_AGENT_KEY");
+});
+
+// ───── Kick-inPon INC-28 / INC-31 (PO 2026-12-16): task query first, take by retrieve, open kinds only ─────
+const openKinds = (describeSnapshot.deliveries?.kinds ?? []).filter((k) => k.supported).map((k) => k.kind);
+const closedKinds = (describeSnapshot.deliveries?.kinds ?? []).filter((k) => !k.supported).map((k) => k.kind);
+
+test("positioning: the description names components and workflows, find_for_task, get_item and fetch_workflow", () => {
+  const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1] ?? "";
+  for (const word of ["component", "workflow", "find_for_task", "get_item", "fetch_workflow"]) assert.ok(description.includes(word), `description lacks ${word}`);
+  assert.ok(!/workflow library/i.test(description), "the description still calls Kickinpon a workflow library");
+});
+
+test("find_for_task is POST only: the skill says so, and no GET example uses it", () => {
+  const skill = read(mainSkill);
+  assert.match(skill, /`find_for_task` is a read but accepts only `POST`/);
+  const http = read("skills/kickinpon/references/http.md");
+  assert.match(http, /`find_for_task` is a read that accepts only `POST`/);
+  const calls = [...exampleCalls("skills/kickinpon/references/http.md"), ...exampleCalls("skills/kickinpon/references/mcp.md")];
+  const task = calls.filter((c) => c.op === "find_for_task");
+  assert.ok(task.length >= 2, "find_for_task examples in http.md and mcp.md");
+  for (const c of task) assert.notEqual(c.method, "GET", `${c.file}: find_for_task over GET`);
+  assert.equal(describeSnapshot.operations.find((o) => o.name === "find_for_task")?.http.method, "POST");
+});
+
+test("taking follows retrieve: get_item for a component, fetch_workflow for a workflow, with examples", () => {
+  const skill = read(mainSkill);
+  const step3 = skill.slice(skill.indexOf("## Step 3"), skill.indexOf("## Step 4"));
+  assert.ok(step3.includes("`retrieve` = `get_item`") && step3.includes("`retrieve` = `fetch_workflow`"), "Step 3 routes by retrieve");
+  for (const k of describeSnapshot.deliveries.kinds.filter((x) => x.supported)) assert.ok(step3.includes(`\`${k.retrieve}\``), k.kind);
+  const calls = [...exampleCalls("skills/kickinpon/references/http.md"), ...exampleCalls("skills/kickinpon/references/mcp.md")];
+  for (const op of ["get_item", "fetch_workflow"]) {
+    assert.ok(calls.some((c) => c.op === op && c.via !== "mcp"), `http.md has an example for ${op}`);
+    assert.ok(calls.some((c) => c.op === op && c.via === "mcp"), `mcp.md has an example for ${op}`);
+  }
+  assert.match(skill, /never have to take a whole workflow/);
+});
+
+test("only open delivery kinds are introduced", () => {
+  assert.deepEqual(openKinds, ["component", "workflow"]);
+  for (const file of textFiles()) {
+    for (const kind of closedKinds) assert.ok(!read(file).includes(kind), `${file} mentions ${kind}, which is not open yet`);
+  }
+});
+
+test("the Tessl plugin description is the SKILL.md description", () => {
+  const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1];
+  const plugin = JSON.parse(read("skills/kickinpon/.tessl-plugin/plugin.json"));
+  assert.equal(plugin.description, description);
 });
