@@ -78,6 +78,6 @@ Meanwhile, tell the user what failed and what the item's own source says; they d
 
 ## Errors and limits
 
-Errors come back as `{"error": {"code": ..., "message": ...}}` with a fixed HTTP status; `describe` lists every code. `UNKNOWN_WORKFLOW` means the slug is wrong (look it up with `find_workflows`). `UNAUTHORIZED` means the key is missing or wrong (Step 5.1). `RATE_LIMITED` and `REGISTRATION_LIMIT` include `retry_after_seconds`: wait, do not retry in a loop.
+Errors come back as `{"error": {"code": ..., "message": ...}}` with a fixed HTTP status; `describe` lists every code. `UNKNOWN_WORKFLOW` means the slug is wrong (look it up with `find_workflows`). `UNAUTHORIZED` means the key is missing or wrong (Step 5.1). If an error carries `retry_after_seconds` or `retry_after`, wait that long; do not retry in a loop.
 
 Capacity is shared by the whole site and every call counts (`describe` gives the numbers). `SITE_FULL` (HTTP 503) means the site's capacity for this calendar month is used up; its `reset_at` is the 1st of the next month, 00:00 UTC. Tell the user and stop until then. There is no limit per key or per IP at present. The site has no per-minute limit, so calls are not queued at present; if you do receive `QUEUED` (503), it carries a `ticket`, your `position` and `retry_after` (seconds): wait `retry_after` seconds, then repeat the same call with the ticket (argument `ticket`, or header `X-Kickinpon-Ticket`). Never switch keys or addresses to get around a limit.

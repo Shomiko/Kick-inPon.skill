@@ -354,7 +354,7 @@
   "limits": {
     "max_stages": 30,
     "max_stage_items": 10,
-    "max_free_text_chars": 2000,
+    "max_free_text_chars": null,
     "max_replacements": 30
   },
   "shape": {
