@@ -132,9 +132,9 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/help_status" \
 
 ## Errors
 
-Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (a problem request needs `workflow` or `items`), `400 DETAILS_TOO_LONG` (shorten `details` to 2,000 characters), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (use `POST`), `429 RATE_LIMITED` (wait `retry_after_seconds`).
+Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (a problem request needs `workflow` or `items`), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (use `POST`).
 
-Capacity (every call counts): `503 SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC); `429 QUOTA_EXCEEDED` means the daily quota of your key or IP is used up until `reset_at` (the next 00:00 UTC). Do not switch keys to get around either. Calls are not queued at present. If you do receive `503 QUEUED`, it carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket:
+Capacity (every call counts): `503 SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP at present. Do not switch keys to get around a limit. Calls are not queued at present. If you do receive `503 QUEUED`, it carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket:
 
 ```sh
 curl -s -H "X-Kickinpon-Ticket: <ticket>" "https://kickinpon.com/api/agent/v1/fetch_workflow?slug=three-docs-three-sessions"
