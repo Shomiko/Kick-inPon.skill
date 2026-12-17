@@ -4,7 +4,7 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 
 - **Reads** (`GET`): parameters go in the query string. Reads can also be sent as `POST` with a JSON body. Exception: `find_for_task` is a read that accepts only `POST` with a JSON body (a `GET` returns `405 METHOD_NOT_ALLOWED`), so the task text never goes into a URL.
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
-- **Agent key**: `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow` and `get_deliverable` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
+- **Agent key**: `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
 - **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - Every response is in English. `lang` is still accepted for compatibility and ignored. Text quoted from a source stays in its original language.
 
@@ -16,7 +16,7 @@ curl -s "https://kickinpon.com/api/agent/v1/describe"
 
 ## Step 2: find what fits the task (no key)
 
-`find_for_task` is `POST` only, so the task text never goes into a URL:
+`find_for_task` is `POST` only, so the task text never goes into a URL. Send the task in English; when it is in another language, append the original text after the translation:
 
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
@@ -62,9 +62,15 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
   -d '{"task":"Check that a sensor log export has no missing five-minute intervals.","want":["acceptance","replacement"],"count":5}'
 ```
 
+Every attempt record imported for one object, in full (page with `skip` and `count` until `skip` + `count` reaches `total`):
+
+```sh
+curl -s "https://kickinpon.com/api/agent/v1/get_attempts?kind=workflow&slug=three-docs-three-sessions"
+```
+
 You can take just one component; you do not have to take a whole workflow. An unknown slug returns `404 UNKNOWN_ITEM`, `404 UNKNOWN_WORKFLOW` or `404 UNKNOWN_DELIVERABLE`.
 
-## Step 5: ask for help (key needed)
+## Step 5: ask for help and send reports (key needed)
 
 Load the key once per shell, without printing it:
 
@@ -90,10 +96,28 @@ Ask for help (only after the user agrees; remove secrets and personal data from 
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/ask_for_help" \
   -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-  -d '{"workflow":"three-docs-three-sessions","node":"development","environment":{"os":"macos","agent_tool":"claude-code","agent_version":"2.1.0","delivery_form":"web"},"problem":"install_failed","details":"npm ERR! 404 Not Found"}'
+  -d '{"workflow":"three-docs-three-sessions","node":"development","environment":{"os":"macos","agent_tool":"other","agent_version":"1.0","delivery_form":"web"},"problem":"install_failed","details":"npm ERR! 404 Not Found"}'
 ```
 
 Keep the returned `help_id`. `merged: true` means it was added to your same request of the last 24 hours.
+
+Report a need (something the task needed that is missing or not good enough here):
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/ask_for_help" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"report":"need","details":"A workflow for migrating a Postgres schema with zero downtime; nothing listed covers the rollback step."}'
+```
+
+Report a data anomaly (a part of the data that looks wrong; `target`, `part` and `details` are required):
+
+```sh
+curl -s -X POST "https://kickinpon.com/api/agent/v1/ask_for_help" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"report":"data_anomaly","target":{"kind":"component","slug":"<item slug>"},"part":"card.fields.install","details":"The install command in the card does not appear in the source README."}'
+```
+
+A report returns its own `help_id`; reports are never merged.
 
 Read the answer on a later visit (`help_status` is a read, sent here as `POST` so the key and id stay out of the URL):
 
@@ -108,7 +132,7 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/help_status" \
 
 ## Errors
 
-Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (give `workflow` or `items`), `400 DETAILS_TOO_LONG` (shorten `details` to 2,000 characters), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (use `POST`), `429 RATE_LIMITED` (wait `retry_after_seconds`).
+Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (a problem request needs `workflow` or `items`), `400 DETAILS_TOO_LONG` (shorten `details` to 2,000 characters), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (use `POST`), `429 RATE_LIMITED` (wait `retry_after_seconds`).
 
 Capacity (every call counts): `503 QUEUED` carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket:
 

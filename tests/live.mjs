@@ -1,4 +1,4 @@
-// S5 (Kick-inPon Incrementslist, INC-23): the live site matches the snapshot, and every GET example in http.md works.
+// S5 (Kick-inPon Incrementslist, INC-23): the live describe and report_options match the snapshots in full (INC-34), and every GET example in http.md works.
 // Run: npm run check:live. Needs network. Only keyless read operations are called: nothing is registered or written, ask_for_help is never called.
 // KICKINPON_BASE (optional) points the check at another deployment of the same API, for example a local build.
 import { isDeepStrictEqual } from "node:util";
@@ -24,39 +24,28 @@ async function getJson(url) {
   return { status: res.status, json: type.includes("application/json") && body !== null, body };
 }
 
-// What an agent relies on: operation names, parameters, methods, key needs and the error codes.
-const opShape = (o) => ({
-  name: o.name,
-  needs_agent_key: o.needs_agent_key,
-  changes_data: o.changes_data,
-  method: o.http.method,
-  params: o.params.map((p) => ({ name: p.name, type: p.type, required: p.required, enum: p.enum, default: p.default })),
-});
-const shape = (doc) => ({
-  mechanism: doc.mechanism?.operations ?? null,
-  operations: doc.operations.map(opShape),
-  other_operations: (doc.other_operations?.operations ?? []).map(opShape),
-  errors: doc.errors.map((e) => ({ code: e.code, status: e.status })),
-});
+// Full content is compared (Kick-inPon INC-34, G14): operations, parameters, every text and example.
+// Only data.version is left out: it names the data batch and changes with every pickup, not with the interface.
+const withoutDataVersion = (doc) => ({ ...doc, data: doc.data ? { ...doc.data, version: null } : doc.data });
+const differingKeys = (a, b) => [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter((k) => !isDeepStrictEqual(a?.[k], b?.[k]));
 
 // 1. describe = snapshot
 const live = await getJson(`${base}/describe`);
 if (live.status !== 200 || !live.json) fail(`describe returned ${live.status}${live.json ? "" : " (not JSON)"}`);
 else {
-  if (!isDeepStrictEqual(shape(live.body), shape(describeSnapshot))) {
-    fail("live describe differs from tests/describe.snapshot.json (operations, parameters or error codes). Update the snapshot and the skill.");
-  } else console.log("ok   describe matches the snapshot");
-  if (!isDeepStrictEqual(live.body, describeSnapshot)) {
-    console.log("note describe texts or examples changed (not a failure); consider refreshing the snapshot");
-  }
+  const diff = differingKeys(withoutDataVersion(live.body), withoutDataVersion(describeSnapshot));
+  if (diff.length > 0) fail(`live describe differs from tests/describe.snapshot.json in: ${diff.join(", ")}. Update the snapshot and the skill.`);
+  else console.log("ok   describe matches the snapshot (full content; data.version left out)");
 }
 
-// 2. report_options fields = snapshot (the skill tells agents which fields to fill)
+// 2. report_options = snapshot (full content)
 const ro = await getJson(`${base}/report_options`);
-const roShape = (r) => r.fields.map((f) => ({ name: f.name, kind: f.kind, required: f.required, options: f.options.map((o) => o.value) }));
 if (ro.status !== 200 || !ro.json) fail(`report_options returned ${ro.status}`);
-else if (!isDeepStrictEqual(roShape(ro.body), roShape(reportOptionsSnapshot))) fail("live report_options differs from tests/report-options.snapshot.json");
-else console.log("ok   report_options matches the snapshot");
+else {
+  const diff = differingKeys(ro.body, reportOptionsSnapshot);
+  if (diff.length > 0) fail(`live report_options differs from tests/report-options.snapshot.json in: ${diff.join(", ")}`);
+  else console.log("ok   report_options matches the snapshot (full content)");
+}
 
 // 3. every GET example in http.md answers 200 with JSON
 const gets = exampleCalls("skills/kickinpon/references/http.md").filter((c) => c.method === "GET");
