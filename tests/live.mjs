@@ -1,8 +1,12 @@
-// S5 (Kick-inPon Incrementslist, INC-23): the live describe and report_options match the snapshots in full (INC-34), and every GET example in http.md works.
+// S5 (Kick-inPon Incrementslist, INC-23): the live describe and report_options match the snapshots in full (INC-34), every GET example in http.md works,
+// and the agent skills index on kickinpon.com serves this repository's skill byte for byte (INC-38).
 // Run: npm run check:live. Needs network. Only keyless read operations are called: nothing is registered or written, ask_for_help is never called.
 // KICKINPON_BASE (optional) points the check at another deployment of the same API, for example a local build.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import { apiBase, describeSnapshot, exampleCalls, reportOptionsSnapshot } from "./lib/skill-files.mjs";
+import { gunzipSync } from "node:zlib";
+import { apiBase, describeSnapshot, exampleCalls, frontmatter, read, reportOptionsSnapshot } from "./lib/skill-files.mjs";
 
 const base = (process.env.KICKINPON_BASE ?? apiBase).replace(/\/$/, "");
 const failures = [];
@@ -55,6 +59,49 @@ for (const call of gets) {
   const res = await getJson(url);
   if (res.status !== 200 || !res.json) fail(`${call.url} returned ${res.status}${res.json ? "" : " (not JSON)"}`);
   else console.log(`ok   ${call.url}`);
+}
+
+// 4. the skills index on kickinpon.com (Kick-inPon INC-38): the digest is the SHA-256 of the live archive, and the archive
+//    and the plain files are byte-identical to skills/kickinpon/ here. A difference means Kick-inPon's copy needs a sync PR.
+const skillFileNames = ["SKILL.md", "references/http.md", "references/mcp.md"];
+const origin = new URL(base).origin;
+const getBytes = async (url) => {
+  const res = await fetch(url, { headers: { "user-agent": "kickinpon-skill-check" } });
+  return { status: res.status, type: res.headers.get("content-type") ?? "", bytes: Buffer.from(await res.arrayBuffer()) };
+};
+const untar = (buf) => {
+  const out = new Map();
+  for (let off = 0; off + 512 <= buf.length; ) {
+    const h = buf.subarray(off, off + 512);
+    if (h.every((b) => b === 0)) break;
+    const name = h.subarray(0, 100).toString("utf8").replace(/\0.*$/s, "");
+    const size = parseInt(h.subarray(124, 136).toString("ascii").replace(/\0.*$/s, "").trim(), 8);
+    out.set(name, h[156] === 0x30 ? buf.subarray(off + 512, off + 512 + size) : null);
+    off += 512 + Math.ceil(size / 512) * 512;
+  }
+  return out;
+};
+const index = await getJson(`${origin}/.well-known/agent-skills/index.json`);
+const entry = index.body?.skills?.find?.((s) => s.name === "kickinpon");
+if (index.status !== 200 || !index.json || !entry) fail(`agent skills index returned ${index.status}${index.json ? "" : " (not JSON)"} or has no kickinpon entry`);
+else {
+  const archive = await getBytes(new URL(entry.url, `${origin}/.well-known/agent-skills/index.json`).href);
+  const digest = `sha256:${createHash("sha256").update(archive.bytes).digest("hex")}`;
+  if (archive.status !== 200) fail(`skill archive returned ${archive.status}`);
+  else if (entry.digest !== digest) fail(`skills index digest ${entry.digest} is not the SHA-256 of the live archive (${digest})`);
+  else {
+    const files = untar(gunzipSync(archive.bytes));
+    const names = [...files.keys()].sort();
+    if (!isDeepStrictEqual(names, [...skillFileNames].sort())) fail(`skill archive holds ${names.join(", ")}, expected ${skillFileNames.join(", ")}`);
+    for (const name of skillFileNames) {
+      const local = readFileSync(new URL(`../skills/kickinpon/${name}`, import.meta.url));
+      if (!files.get(name)?.equals(local)) fail(`${name} in the live archive differs from skills/kickinpon/${name}: sync Kick-inPon's agent-skill/kickinpon/`);
+      const plain = await getBytes(`${origin}/.well-known/agent-skills/kickinpon/${name}`);
+      if (plain.status !== 200 || !plain.bytes.equals(local)) fail(`${origin}/.well-known/agent-skills/kickinpon/${name} returned ${plain.status} or differs from the repository`);
+    }
+    if (entry.description !== Object.fromEntries(frontmatter(read("skills/kickinpon/SKILL.md")) ?? []).description) fail("skills index description differs from the SKILL.md description");
+    console.log("ok   agent skills index: digest, archive and plain files match skills/kickinpon/");
+  }
 }
 
 if (failures.length > 0) {
