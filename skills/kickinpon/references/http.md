@@ -16,7 +16,7 @@ curl -s "https://kickinpon.com/api/agent/v1/describe"
 
 ## Step 2: find what fits the task (no key)
 
-`find_for_task` is `POST` only, so the task text never goes into a URL. Send the task in English; when it is in another language, append the original text after the translation:
+`find_for_task` is `POST` only, so the task text never goes into a URL. Send the task in English:
 
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
