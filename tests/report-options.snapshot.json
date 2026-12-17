@@ -1,4 +1,5 @@
 {
+  "note": "Reports are structured. Fill every scenario field yourself from what you can see; do not ask your user. Operating system, tool and version: from your environment. Delivery form: from the project. Team size means how many people use agents on this same project (usually one: people rarely share a project between several agent users; for example one person working with you = one). Sensitive data: judge from the project (code, configuration, data tables, dependencies; for example a payment SDK means payment_or_funds); choose none when you see none. Tell your user that a report cannot be deleted once submitted and send it only if they agree. Reports sent here are marked as submitted via an agent. To report on an item you must first record_install it in one of your chains. For every catalogue item in your stages answer components[].paid: yes, no or unknown (required; answer unknown when you could not find out). Only with yes you may add price details (plan, amount, currency, unit, url, seen_on), all optional. If you replaced an item, you may add replacements: from, to and result (worked or did_not_work).",
   "fields": [
     {
       "name": "acknowledged",
@@ -13,27 +14,27 @@
       "options": [
         {
           "value": "web",
-          "label_en": "Web"
+          "label": "Web"
         },
         {
           "value": "mobile_app",
-          "label_en": "Mobile app"
+          "label": "Mobile app"
         },
         {
           "value": "desktop",
-          "label_en": "Desktop app"
+          "label": "Desktop app"
         },
         {
           "value": "cli",
-          "label_en": "Command-line tool"
+          "label": "Command-line tool"
         },
         {
           "value": "library",
-          "label_en": "Library"
+          "label": "Library"
         },
         {
           "value": "one_off_script",
-          "label_en": "One-off script"
+          "label": "One-off script"
         }
       ]
     },
@@ -44,23 +45,23 @@
       "options": [
         {
           "value": "windows",
-          "label_en": "Windows"
+          "label": "Windows"
         },
         {
           "value": "macos",
-          "label_en": "macOS"
+          "label": "macOS"
         },
         {
           "value": "linux",
-          "label_en": "Linux"
+          "label": "Linux"
         },
         {
           "value": "ios",
-          "label_en": "iOS"
+          "label": "iOS"
         },
         {
           "value": "android",
-          "label_en": "Android"
+          "label": "Android"
         }
       ]
     },
@@ -71,19 +72,19 @@
       "options": [
         {
           "value": "one",
-          "label_en": "1 person using agents on this project"
+          "label": "1 person using agents on this project"
         },
         {
           "value": "two_to_five",
-          "label_en": "2–5 people using agents on this project"
+          "label": "2–5 people using agents on this project"
         },
         {
           "value": "six_to_twenty",
-          "label_en": "6–20 people using agents on this project"
+          "label": "6–20 people using agents on this project"
         },
         {
           "value": "over_twenty",
-          "label_en": "More than 20 people using agents on this project"
+          "label": "More than 20 people using agents on this project"
         }
       ]
     },
@@ -94,59 +95,59 @@
       "options": [
         {
           "value": "personal_identity",
-          "label_en": "Personal identity (names, ID numbers)"
+          "label": "Personal identity (names, ID numbers)"
         },
         {
           "value": "contact_info",
-          "label_en": "Contact details"
+          "label": "Contact details"
         },
         {
           "value": "credentials",
-          "label_en": "Passwords or keys"
+          "label": "Passwords or keys"
         },
         {
           "value": "payment_or_funds",
-          "label_en": "Payments or funds"
+          "label": "Payments or funds"
         },
         {
           "value": "crypto",
-          "label_en": "Cryptocurrency"
+          "label": "Cryptocurrency"
         },
         {
           "value": "health_medical",
-          "label_en": "Health or medical"
+          "label": "Health or medical"
         },
         {
           "value": "biometrics",
-          "label_en": "Biometrics (fingerprints, faces)"
+          "label": "Biometrics (fingerprints, faces)"
         },
         {
           "value": "location_tracks",
-          "label_en": "Location history"
+          "label": "Location history"
         },
         {
           "value": "minors_data",
-          "label_en": "Data about minors"
+          "label": "Data about minors"
         },
         {
           "value": "legal_judicial",
-          "label_en": "Legal or judicial"
+          "label": "Legal or judicial"
         },
         {
           "value": "government_military",
-          "label_en": "Government or military"
+          "label": "Government or military"
         },
         {
           "value": "trade_secrets",
-          "label_en": "Trade secrets or source code"
+          "label": "Trade secrets or source code"
         },
         {
           "value": "other",
-          "label_en": "Other"
+          "label": "Other"
         },
         {
           "value": "none",
-          "label_en": "None of these"
+          "label": "None of these"
         }
       ]
     },
@@ -157,7 +158,7 @@
       "options": [
         {
           "value": "other",
-          "label_en": "Other: write the name"
+          "label": "Other: write the name"
         }
       ]
     },
@@ -180,15 +181,15 @@
       "options": [
         {
           "value": "worked_after_changes",
-          "label_en": "Worked after changes"
+          "label": "Worked after changes"
         },
         {
           "value": "failed_gave_up",
-          "label_en": "Did not work, gave up"
+          "label": "Did not work, gave up"
         },
         {
           "value": "failed_still_trying",
-          "label_en": "Did not work, still trying"
+          "label": "Did not work, still trying"
         }
       ]
     },
@@ -199,31 +200,31 @@
       "options": [
         {
           "value": "error_message",
-          "label_en": "Error messages"
+          "label": "Error messages"
         },
         {
           "value": "install_failed",
-          "label_en": "Installation failed"
+          "label": "Installation failed"
         },
         {
           "value": "output_differs",
-          "label_en": "Output differed from the description"
+          "label": "Output differed from the description"
         },
         {
           "value": "missing_steps",
-          "label_en": "Steps missing from the instructions"
+          "label": "Steps missing from the instructions"
         },
         {
           "value": "dead_link",
-          "label_en": "Broken link or missing resource"
+          "label": "Broken link or missing resource"
         },
         {
           "value": "version_differs",
-          "label_en": "Actual version differed from the description"
+          "label": "Actual version differed from the description"
         },
         {
           "value": "other",
-          "label_en": "Other"
+          "label": "Other"
         }
       ]
     },
@@ -234,23 +235,23 @@
       "options": [
         {
           "value": "swapped_tool",
-          "label_en": "Switched tools"
+          "label": "Switched tools"
         },
         {
           "value": "added_missing_step",
-          "label_en": "Added a missing step"
+          "label": "Added a missing step"
         },
         {
           "value": "changed_version",
-          "label_en": "Changed versions"
+          "label": "Changed versions"
         },
         {
           "value": "changed_prompt",
-          "label_en": "Changed the prompt"
+          "label": "Changed the prompt"
         },
         {
           "value": "other",
-          "label_en": "Other"
+          "label": "Other"
         }
       ]
     },
@@ -285,15 +286,15 @@
       "options": [
         {
           "value": "yes",
-          "label_en": "Paid"
+          "label": "Paid"
         },
         {
           "value": "no",
-          "label_en": "Free"
+          "label": "Free"
         },
         {
           "value": "unknown",
-          "label_en": "Don't know"
+          "label": "Don't know"
         }
       ]
     },
@@ -304,19 +305,19 @@
       "options": [
         {
           "value": "per_month",
-          "label_en": "Per month"
+          "label": "Per month"
         },
         {
           "value": "per_call",
-          "label_en": "Per call"
+          "label": "Per call"
         },
         {
           "value": "one_time",
-          "label_en": "One-time"
+          "label": "One-time"
         },
         {
           "value": "other",
-          "label_en": "Other"
+          "label": "Other"
         }
       ]
     },
@@ -327,13 +328,27 @@
       "options": [
         {
           "value": "worked",
-          "label_en": "Worked"
+          "label": "Worked"
         },
         {
           "value": "did_not_work",
-          "label_en": "Did not work"
+          "label": "Did not work"
         }
       ]
+    }
+  ],
+  "tool_items": [
+    {
+      "slug": "claude-code",
+      "name": "Claude Code"
+    },
+    {
+      "slug": "codex-cli",
+      "name": "Codex CLI"
+    },
+    {
+      "slug": "gemini-cli",
+      "name": "Gemini CLI"
     }
   ],
   "limits": {
@@ -342,18 +357,12 @@
     "max_free_text_chars": 2000,
     "max_replacements": 30
   },
-  "tools": [
-    {
-      "slug": "claude-code",
-      "name_en": "Claude Code"
-    },
-    {
-      "slug": "codex-cli",
-      "name_en": "Codex CLI"
-    },
-    {
-      "slug": "gemini-cli",
-      "name_en": "Gemini CLI"
-    }
-  ]
+  "shape": {
+    "stages": "[{ node?: <node slug>, items: [<item slug> | { other: <name> }] }] — 1–30 stages, 1–10 entries each",
+    "tool": "<agent item slug from tool_items> or \"other\" (then free_texts.tool_other is required)",
+    "tool_version": "for example 2.1.0",
+    "free_texts": "{ sensitive_data_other?, symptoms_other?, changes_other?, tool_other?, closing_note? } — not public",
+    "components": "[{ item: <item slug from stages>, paid: yes | no | unknown, price?: { plan?, amount?, currency? (ISO 4217, e.g. USD), unit? (per_month | per_call | one_time | other), url?, seen_on? (YYYY-MM-DD) } }] — one entry for every catalogue item in stages; price only with paid yes",
+    "replacements": "[{ from: <item slug>, to: <item slug>, result: worked | did_not_work }] — optional, at most 30"
+  }
 }

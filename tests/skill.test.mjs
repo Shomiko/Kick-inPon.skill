@@ -6,6 +6,9 @@ import { execFileSync } from "node:child_process";
 import { basename, dirname } from "node:path";
 import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, operationNames, read, root, skillFiles } from "./lib/skill-files.mjs";
 
+// What describe lists under mechanism.operations (Kick-inPon INC-34).
+const mechanismInDescribe = ["find_for_task", "find_workflows", "fetch_workflow", "get_item", "get_deliverable", "get_attempts", "register_agent", "ask_for_help", "help_status"];
+// What the skill must teach (S3).
 const mechanism = ["find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "ask_for_help", "help_status"];
 const notTaught = ["save_chain", "record_install", "submit_report", "chain_changes"];
 const mainOps = operationNames();
@@ -18,7 +21,7 @@ const textFiles = () => [...skillFiles().filter((f) => f.endsWith(".md")), "READ
 
 test("the snapshot is a describe document with the fetch and help mechanism", () => {
   assert.ok(mainOps.includes("describe"));
-  assert.deepEqual(describeSnapshot.mechanism?.operations, mechanism);
+  assert.deepEqual(describeSnapshot.mechanism?.operations, mechanismInDescribe);
   for (const op of mechanism) assert.ok(mainOps.includes(op), `snapshot operations lack ${op}`);
   assert.ok(allOps.includes("register_agent"), "snapshot lacks register_agent");
   assert.ok(skillMds.includes(mainSkill));
