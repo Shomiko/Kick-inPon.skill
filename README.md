@@ -24,6 +24,44 @@ Give your agent a task ("run GitHub Actions locally before pushing", "which prom
 
 The site never picks for you and uses no AI to retrieve or rank: same input, same result, facts only, in English. The skill uses plain HTTP, so there is nothing to configure; MCP (`https://kickinpon.com/mcp`) is an option.
 
+## Example
+
+What your agent sends (with the skill it does this for you):
+
+```
+curl -s -X POST https://kickinpon.com/api/agent/v1/find_for_task \
+  -H 'content-type: application/json' \
+  -d '{"task":"Run GitHub Actions locally before pushing","count":3}'
+```
+
+The first of the three results, shortened (the full answer also lists the other two, how well each matched, and which conditions are still unknown):
+
+```json
+{
+  "kind": "component",
+  "slug": "act",
+  "name": "act",
+  "retrieve": { "operation": "get_item", "slug": "act" },
+  "matched_on": [
+    {
+      "field": "card.summary",
+      "excerpt": "Runs GitHub Actions locally.",
+      "basis": "model_inferred",
+      "author": { "kind": "kickinpon_model", "model_vendor": "OpenAI", "model_name": "GPT-6.3 Astra" }
+    }
+  ],
+  "source": {
+    "name": "GitHub",
+    "url": "https://github.com/nektos/act",
+    "license": "MIT",
+    "stars": 72930,
+    "last_update": "2026-12-01T02:15:42.000Z"
+  }
+}
+```
+
+The agent then calls `get_item` with `slug=act` for every fact the site has, including how the source says to install it. Results reflect the data as of the last intake; stars and dates are what the source published then.
+
 ## Install
 
 - **Any agent supported by the skills CLI** (Claude Code, Codex, Cursor and others): `npx skills add Shomiko/Kick-inPon.skill`
