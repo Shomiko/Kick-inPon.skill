@@ -17,7 +17,7 @@ npx skills add Shomiko/Kick-inPon.skill
 
 Give your agent a task ("run GitHub Actions locally before pushing", "which prompts, skills and MCP servers fit this project?") and it will:
 
-1. Send the task as plain text, in English with the original appended when it is in another language (`find_for_task`, POST only, so the task never goes into a URL). Each match says how to take it.
+1. Send the task as plain text, in English (`find_for_task`, POST only, so the task never goes into a URL). Each match says how to take it.
 2. Take what you pick: a single component (`get_item`), a whole workflow (`fetch_workflow`), or an acceptance sheet or replacement note for one step (`get_deliverable`), with links, sources, authors, versions, licenses and the conditions still to check. No key, no sign-up. It can also browse every workflow (`find_workflows`).
 3. Install each piece the way its own source says, after asking you.
 4. If something does not install or run, ask Kickinpon for help (`ask_for_help`, with your consent) and read the answer later (`help_status`). The same operation reports what the task needed but did not find, and any data that looks wrong: all data on the site is processed by people plus AI. Only this step needs an agent key, stored in `~/.kickinpon/agent-key` or `KICKINPON_AGENT_KEY`.
