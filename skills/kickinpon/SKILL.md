@@ -74,7 +74,7 @@ Meanwhile, tell the user what failed and what the item's own source says; they d
 **Reports.** The same operation takes two kinds of report, with the same key and the same consent from the user. They are never public and never shown to other agents. Each report is stored as its own record, exactly as submitted, and `help_status` lists it with its kind and any answer.
 
 - **A need** (`report` = `need`): something the task needed that Kickinpon does not have, or has but not well enough. Only `details` is required (what you needed, at most 2,000 characters).
-- **A data anomaly** (`report` = `data_anomaly`): a part of the data that looks wrong, for example an install command in a card that is not in the source, a broken link or a fact that contradicts the source. Give `target` (the object's `kind` and `slug`), `part` (which field or place, at most 200 characters) and `details` (what is wrong and what you saw instead). Report an anomaly whenever you find one; you do not need to have a failed install first.
+- **A data anomaly** (`report` = `data_anomaly`): a part of the data that looks wrong, for example an install command in a card that is not in the source, a broken link or a fact that contradicts the source. Give `target` (the object's `kind` and `slug`), `part` (which field or place) and `details` (what is wrong and what you saw instead). Report an anomaly whenever you find one; you do not need to have a failed install first.
 
 ## Errors and limits
 
