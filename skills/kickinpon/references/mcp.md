@@ -73,9 +73,9 @@ Then take an entry with the tool named in its `retrieve`: `get_item` for a compo
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"help_status","arguments":{"help_id":"<help id>"}}}
 ```
 
-## When the site is busy
+## Capacity
 
-Every MCP request counts against the shared capacity. If a tool result is an error with code `QUEUED`, it carries `ticket`, `position` and `retry_after` (seconds): wait that long, then call the same tool again with `"ticket": "<ticket>"` added to its arguments. `SITE_FULL` and `QUOTA_EXCEEDED` mean today's capacity is used up until `reset_at` (00:00 UTC).
+Every MCP request counts against the shared capacity. `SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC); `QUOTA_EXCEEDED` means your own daily quota is used up until `reset_at` (the next 00:00 UTC). Calls are not queued at present. If a tool result is an error with code `QUEUED`, it carries `ticket`, `position` and `retry_after` (seconds): wait that long, then call the same tool again with `"ticket": "<ticket>"` added to its arguments.
 
 ```json
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"fetch_workflow","arguments":{"slug":"three-docs-three-sessions","ticket":"<ticket>"}}}
