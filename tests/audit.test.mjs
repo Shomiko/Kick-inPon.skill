@@ -18,10 +18,11 @@ test("A1: the audit skill states consent first, raw logs stay local, facts only,
   const text = read(skill);
   const description = Object.fromEntries(frontmatter(text)).description;
   for (const word of ["audit", "find_for_task", "nothing is uploaded"]) assert.ok(description.includes(word), `description lacks ${word}`);
-  for (const phrase of ["**Consent first.**", "**Raw logs never leave the machine.**", "**Facts only.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
+  for (const phrase of ["**Go where the work is.**", "## Step 1: Find where the work runs", "which does what", "**Consent first.**", "**Raw logs never leave the machine.**", "**Facts only.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
     assert.ok(text.includes(phrase), `SKILL.md lacks ${phrase}`);
   }
   assert.ok(text.indexOf("**Consent first.**") < text.indexOf("## Step 1"), "consent comes before Step 1");
+  assert.ok(text.indexOf("Which agents and AI tools do they use") < text.indexOf("scripts/usage-summary.mjs --days"), "asking where the work runs comes before running the script");
 });
 
 test("A2: the script counts the fixture logs (tokens once per answer, tools, command shapes, period filter)", async () => {

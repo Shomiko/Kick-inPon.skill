@@ -7,17 +7,32 @@ description: Use when the user asks where their agent's time, tokens or money go
 
 Models are slow and costly at work a program does exactly: parsing, converting, searching, checking, calculating. A chess engine analyses the position and the model explains the analysis; the model should not be the engine. This audit finds the places where the user's agent is being the engine.
 
-You do four things: summarize the local logs with a script, list the recurring tasks, look up each deterministic step on Kickinpon, and write a report on the user's machine. The user reads the report and decides.
+You do five things: find out where the user's work with agents actually runs, summarize the records of those places, list the recurring tasks, look up each deterministic step on Kickinpon, and write a report on the user's machine. The user reads the report and decides.
 
 Rules for the whole audit:
 
+- **Go where the work is.** Do not assume the work is in the local logs. Ask first where it runs; a machine can hold logs of side jobs while the main work happens somewhere else. An audit of the wrong place is worse than none.
 - **Consent first.** Before reading any log, tell the user what you will read (the session logs their agents keep on this machine), that the script only counts and uploads nothing, and what will leave the machine later (one short generic sentence per step, sent to kickinpon.com to search; it is not stored or logged there). Go on only when they agree.
 - **Raw logs never leave the machine.** Do not paste log lines, prompts, paths, file names, customer or project names, or secrets into any request. What you send to Kickinpon is a generic description of a step, for example "Extract tables from PDF invoices into CSV", never "Extract ACME's March invoices from /Users/…".
 - **Facts only.** Report what was counted and what the library holds. Do not state or estimate a saving in percent, tokens, time or money. The only numbers in the report are measured ones: from the summary, or from Kickinpon's evidence counts.
 
-## Step 1: Summarize the local logs
+## Step 1: Find where the work runs, then summarize it
 
-Run the script that ships with this skill ([scripts/usage-summary.mjs](scripts/usage-summary.mjs), Node 18 or later, no dependencies, no network code):
+Before reading anything, ask the user and write down the answers:
+
+- Which agents and AI tools do they use, and **which does what** (for example: development in cloud sessions, data processing in a local CLI, drafting in a chat app)?
+- Where does each one run: a local CLI, cloud or web sessions, an IDE, a chat app, an automation platform?
+- Which of these carries most of the work, by their own estimate? Audit that one first.
+
+Then pick the source for each place:
+
+- **Local CLI logs** (Claude Code, Codex on this machine): the script below.
+- **Cloud or web sessions**: there is no local file. If you are running inside such a session and have a tool that reads session records, read each session's cumulative usage record first (tokens per model), list the sessions by size, and read tool calls in detail only for the largest ones. Do not page through every record of every session: that is the model doing a program's work. If you have no such tool, say so and ask the user.
+- **Anything else**: ask the user which tasks they give it again and again, and what it does each time.
+
+State in the report which places were audited and which were not. Never present one place as the whole picture.
+
+For local logs: run the script that ships with this skill ([scripts/usage-summary.mjs](scripts/usage-summary.mjs), Node 18 or later, no dependencies, no network code):
 
 ```sh
 node scripts/usage-summary.mjs --days 30 --prompts --out kickinpon-usage-summary.json
@@ -69,7 +84,7 @@ One call per step is enough; every call counts against the site's shared capacit
 
 Write `kickinpon-audit-report.md` on the user's machine, in the user's language. Structure:
 
-1. **What was read**: clients, period, sessions, prompts, lines skipped. If the user answered questions instead, say so.
+1. **Where the work runs and what was read**: the places the user named and what each is used for, which were audited and which were not; then clients, period, sessions, prompts, lines skipped. If the user answered questions instead, say so.
 2. **Measured use**: tokens per model, the most-called tools with `resultChars`, the most repeated command shapes. Numbers from the summary only.
 3. **Recurring tasks**: one section per task with its count and steps, each marked deterministic or judgement.
 4. **For each deterministic step**, one of:
