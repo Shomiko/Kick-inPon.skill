@@ -124,7 +124,7 @@ test("A4: the script has no network or process-spawning code and runs from the c
   assert.equal(JSON.parse(viaLink).format, FORMAT);
 });
 
-test("A5: a saving is never stated as a fact; an estimate is a range with its basis and the fixed label; the skill itself holds no figure", () => {
+test("A5: a saving is never stated as a fact; an estimate is a share per part with its calculation and the fixed label; the skill itself holds no figure", () => {
   for (const file of filesUnder("skills/kickinpon-audit")) {
     const m = /\d\s?(%|percent)/i.exec(read(file));
     assert.equal(m, null, `${file}: contains "${m?.[0]}"`);
@@ -133,7 +133,7 @@ test("A5: a saving is never stated as a fact; an estimate is a range with its ba
   const rules = text.slice(0, text.indexOf("## Step 1"));
   assert.match(rules, /Do not present a saving as a fact/);
   const rule = rules.slice(rules.indexOf("**Estimates are labelled.**"));
-  for (const phrase of ["as a range, never a single number", "only when you can show its basis", "its link and the date you read it", '"Estimate only. The actual result depends on your use. For reference."', "No basis, no estimate", "never take a figure from memory"]) {
+  for (const phrase of ["part by part", "give each part's share of the whole", "the user's own figures or the counted evidence", "Count only the parts this audit identified", "may also be stated as money", "Show the calculation behind every number", '"Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference."', "No basis, no number", "never take a figure from memory"]) {
     assert.ok(rule.includes(phrase), `estimate rule lacks: ${phrase}`);
   }
   const report = text.slice(text.indexOf("## Step 4"), text.indexOf("## Step 5"));
