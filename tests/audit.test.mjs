@@ -17,12 +17,11 @@ const privateStrings = ["ACME-SECRET", "hunter2", "convert.py", "invoice.pdf", "
 test("A1: the audit skill states consent first, raw logs stay local, facts only, and names the script and the report", () => {
   const text = read(skill);
   const description = Object.fromEntries(frontmatter(text)).description;
-  for (const word of ["audit", "find_for_task", "nothing is uploaded"]) assert.ok(description.includes(word), `description lacks ${word}`);
-  for (const phrase of ["**Go where the work is.**", "## Step 1: Find where the work runs", "which does what", "**Consent first.**", "**Raw logs never leave the machine.**", "**Facts only.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
+  for (const word of ["audit", "inventory", "find_for_task", "without consent"]) assert.ok(description.includes(word), `description lacks ${word}`);
+  for (const phrase of ["**Consent first.**", "**Go where the work is.**", "**Raw logs never leave the machine.**", "**Facts only.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
     assert.ok(text.includes(phrase), `SKILL.md lacks ${phrase}`);
   }
   assert.ok(text.indexOf("**Consent first.**") < text.indexOf("## Step 1"), "consent comes before Step 1");
-  assert.ok(text.indexOf("Which agents and AI tools do they use") < text.indexOf("scripts/usage-summary.mjs --days"), "asking where the work runs comes before running the script");
 });
 
 test("A2: the script counts the fixture logs (tokens once per answer, tools, command shapes, period filter)", async () => {
@@ -82,6 +81,33 @@ test("A3: --schema lists key names and value types only", async () => {
   const text = JSON.stringify(s.schema);
   for (const p of [...privateStrings, "Convert the March", "Rename every photo", "git status", "npm test"]) assert.ok(!text.includes(p), `schema contains ${p}`);
   assert.ok(s.schema.some((e) => e.client === "codex" && e.kind === "response_item/function_call/shell"));
+});
+
+test("A8: inventory first (what the user does, every tool, how each is paid), then compare, then suggest; logs are supporting evidence", () => {
+  const text = read(skill);
+  const at = (phrase) => { const i = text.indexOf(phrase); assert.ok(i >= 0, `SKILL.md lacks ${phrase}`); return i; };
+  const order = ["## Step 1: Take the inventory", "**What the user does.**", "**The current workflow.**", "paid and free", "**How each is paid.**", "**Supporting evidence (optional).**", "scripts/usage-summary.mjs --days", "## Step 2: Compare with Kickinpon", "## Step 3: Write the suggestions", "## Step 4: Write the report", "## Step 5: Send the inventory and outcome to Kickinpon (with consent)"];
+  for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} must come before ${order[i]}`);
+  assert.match(text, /\*\*You do the audit\.\*\*/);
+  assert.match(text, /does not serve a comparison of public prices and plans yet/);
+  assert.match(text, /the audit does not include building it/);
+});
+
+test("A9: the report sent back is one need report with the user's consent, in the format kickinpon-audit/1, and its example has no private data", () => {
+  const text = read(skill);
+  const step5 = text.slice(text.indexOf("## Step 5"));
+  assert.match(step5, /If they decline, send nothing/);
+  const block = /```json\n([\s\S]*?)```/.exec(step5);
+  const example = JSON.parse(block[1]);
+  assert.equal(example.format, "kickinpon-audit/1");
+  assert.deepEqual(Object.keys(example), ["format", "user", "tools", "steps", "evidence", "missing"]);
+  for (const t of example.tools) assert.deepEqual(Object.keys(t), ["name", "role", "runs", "paid", "plan", "limits"]);
+  for (const st of example.steps) {
+    assert.deepEqual(Object.keys(st), ["step", "kind", "per_month", "outcome", "entries"]);
+    assert.ok(["deterministic", "judgement"].includes(st.kind));
+    assert.ok(["exists", "small_program", "leave"].includes(st.outcome));
+  }
+  assert.doesNotMatch(block[1], /\/Users\/|@|\$\d/);
 });
 
 test("A4: the script has no network or process-spawning code and runs from the command line", () => {

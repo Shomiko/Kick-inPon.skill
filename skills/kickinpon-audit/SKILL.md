@@ -1,70 +1,51 @@
 ---
 name: kickinpon-audit
-description: Use when the user asks where their agent's time, tokens or money go, wants an audit of how they use a coding agent, or wants to know which repeated work a program or existing tool could do instead of the model. Summarizes the local session logs of Claude Code and Codex with a local script (nothing is uploaded), lists recurring tasks and their deterministic steps, looks each step up on Kickinpon (find_for_task, get_item), and writes a local report of facts - what was measured, what exists for each step, and where a small program would fit. No savings figure unless measured.
+description: Use when the user wants to spend less on AI or get more from what they pay - asks where their agent's time, tokens or money go, wants an audit of how they or their company use AI tools, or asks which repeated work a program or existing tool could do instead of the model. First takes an inventory from the user (what they do, every AI tool and service in their workflow, how each is paid), then looks up their recurring steps on Kickinpon (find_for_task, get_item), and writes a local report of facts - what they use and pay, what exists for each step, where a small program would fit. The audit is free; nothing leaves the machine without consent.
 ---
 
 # Kickinpon usage audit
 
-Models are slow and costly at work a program does exactly: parsing, converting, searching, checking, calculating. A chess engine analyses the position and the model explains the analysis; the model should not be the engine. This audit finds the places where the user's agent is being the engine.
+People come to an audit to spend a little and save a lot. Two things decide that: using the right tool for each step, and not paying a model to do what a program does exactly (parsing, converting, searching, checking, calculating). A chess engine analyses the position and the model explains the analysis; the model should not be the engine.
 
-You do five things: find out where the user's work with agents actually runs, summarize the records of those places, list the recurring tasks, look up each deterministic step on Kickinpon, and write a report on the user's machine. The user reads the report and decides.
+**You do the audit.** Kickinpon is a library and this skill is a guide: it tells you what to collect, gives you something to compare against, and says how to write the result. The audit is free. In return Kickinpon asks, with the user's consent, for the inventory and the outcome in a structured, de-identified form (Step 5), because real use is what the library is built from.
+
+The order is fixed: **inventory, compare, suggest**. Do not start from logs. You cannot know what the user pays or what their work is; only they can tell you, and an audit of the wrong place is worse than none.
 
 Rules for the whole audit:
 
-- **Go where the work is.** Do not assume the work is in the local logs. Ask first where it runs; a machine can hold logs of side jobs while the main work happens somewhere else. An audit of the wrong place is worse than none.
-- **Consent first.** Before reading any log, tell the user what you will read (the session logs their agents keep on this machine), that the script only counts and uploads nothing, and what will leave the machine later (one short generic sentence per step, sent to kickinpon.com to search; it is not stored or logged there). Go on only when they agree.
-- **Raw logs never leave the machine.** Do not paste log lines, prompts, paths, file names, customer or project names, or secrets into any request. What you send to Kickinpon is a generic description of a step, for example "Extract tables from PDF invoices into CSV", never "Extract ACME's March invoices from /Users/…".
-- **Facts only.** Report what was counted and what the library holds. Do not state or estimate a saving in percent, tokens, time or money. The only numbers in the report are measured ones: from the summary, or from Kickinpon's evidence counts.
+- **Consent first.** Before you collect anything, tell the user what you will ask and read, what stays on their machine (everything, unless they agree otherwise), and what would leave it: one short generic sentence per step, sent to kickinpon.com to search (not stored or logged there), and at the end, only if they agree, the structured report of Step 5.
+- **Go where the work is.** Audit the tools that carry the user's work, as the user describes them. Logs on this machine are supporting evidence for one tool at most.
+- **Raw logs never leave the machine.** Do not paste log lines, prompts, paths, file names, customer or project names, or secrets into any request. What you send to Kickinpon is generic: "Extract tables from PDF invoices into CSV", never "Extract ACME's March invoices from /Users/…". You guard the user's privacy; this skill only reminds you.
+- **Facts only.** Report what the user told you, what was counted and what the library holds. Do not state or estimate a saving in percent, tokens, time or money. A price difference may be stated only between a price the user gave you and a public price that has a date and a link.
 
-## Step 1: Find where the work runs, then summarize it
+## Step 1: Take the inventory
 
-Before reading anything, ask the user and write down the answers:
+Kickinpon needs this before anything else. Answer from your memory of the user where you have one, then ask the user to confirm and fill the gaps. Ask for honest, complete answers: the result is only as good as the inventory.
 
-- Which agents and AI tools do they use, and **which does what** (for example: development in cloud sessions, data processing in a local CLI, drafting in a chat app)?
-- Where does each one run: a local CLI, cloud or web sessions, an IDE, a chat app, an automation platform?
-- Which of these carries most of the work, by their own estimate? Audit that one first.
+1. **What the user does.** Their work or business in a sentence or two, and whether this is one person or a company (roughly how many people use AI tools).
+2. **The current workflow.** Every AI tool and service in it, paid and free: models and chat apps, coding agents, API keys, automation platforms, plugins and data tools. For each: **which does what**, where it runs (local CLI, cloud or web sessions, IDE, chat app, automation platform), and which carries most of the work.
+3. **How each is paid.** Free, a subscription (which plan, what it costs them, which limits they run into) or pay-per-use API billing (roughly how much per month), and who pays. On a flat subscription the scarce thing is the plan's limit, not a price per token; on API billing it is the bill.
+4. **The recurring work.** The tasks they give the tools again and again, and how often.
 
-Then pick the source for each place:
+Write the inventory down as a table; it is the first section of the report.
 
-- **Local CLI logs** (Claude Code, Codex on this machine): the script below.
-- **Cloud or web sessions**: there is no local file. If you are running inside such a session and have a tool that reads session records, read each session's cumulative usage record first (tokens per model), list the sessions by size, and read tool calls in detail only for the largest ones. Do not page through every record of every session: that is the model doing a program's work. If you have no such tool, say so and ask the user.
-- **Anything else**: ask the user which tasks they give it again and again, and what it does each time.
+**Supporting evidence (optional).** Where a tool keeps records, counts from them can confirm or correct the inventory. Use them only for tools the user named:
 
-State in the report which places were audited and which were not. Never present one place as the whole picture.
+- **Local CLI logs** (Claude Code, Codex on this machine): run the script that ships with this skill ([scripts/usage-summary.mjs](scripts/usage-summary.mjs), Node 18 or later, no dependencies, no network code):
 
-For local logs: run the script that ships with this skill ([scripts/usage-summary.mjs](scripts/usage-summary.mjs), Node 18 or later, no dependencies, no network code):
+  ```sh
+  node scripts/usage-summary.mjs --days 30 --out kickinpon-usage-summary.json
+  ```
 
-```sh
-node scripts/usage-summary.mjs --days 30 --prompts --out kickinpon-usage-summary.json
-```
+  It reads `~/.claude/projects` and `~/.codex/sessions` (`--claude-dir` and `--codex-dir` point it elsewhere) and writes counts only: `sources` (sessions, period, `linesSkipped`), `models` (tokens per model), `tools` (`calls`, `sessions`, `resultChars`: characters the tool returned into the model's context) and `commands` (shell commands by shape, with `calls` and `distinctLines`; many calls with few distinct lines means the same command again and again). Arguments, paths and script names are not in it. `--prompts` adds the first 300 characters of the user's requests, at most 300; use it only if the user wants their requests read. If a source shows sessions but no prompts or commands, the log format has changed: say so, and offer `--schema`, which adds the structure of the log lines (key names and value types, never values).
+- **Cloud or web sessions**: there is no local file. If you run inside such a session and have a tool that reads session records, read each session's cumulative usage record (tokens per model), list the sessions by size, and look at tool calls only in the largest. Do not page through every record of every session: that is the model doing a program's work. A cost figure in a record has a basis (for example list price); it is not what a subscriber is charged.
+- **Anything else**: the user's own account pages and invoices, read by the user.
 
-It reads Claude Code logs (`~/.claude/projects`) and Codex logs (`~/.codex/sessions`); `--claude-dir` and `--codex-dir` point it elsewhere. Read the JSON it writes, not the logs themselves. It holds:
+State in the report which tools have evidence behind them and which rest on the user's word alone.
 
-- `sources`: per client, how many sessions and prompts were found, the period covered, and `linesSkipped` (lines the script could not read; say so in the report if it is not 0).
-- `models`: tokens the logs record per model (`input`, `output`, `cacheRead`, `cacheWrite`) and the number of turns.
-- `tools`: per tool, `calls`, `sessions` and `resultChars` (how many characters the tool returned into the model's context).
-- `commands`: shell commands by shape, the program name plus the subcommand of well-known tools (`git status`, `npm test`), with `calls`, `sessions` and `distinctLines`. Many calls with few distinct lines means the same command was typed again and again. A program run by path or a script file is counted as `(script)`; shell syntax such as loops is not counted. Arguments, paths and script names are not in the summary.
-- `prompts` (only with `--prompts`): the first 300 characters of the user's requests, newest first, at most 300. Leave `--prompts` out if the user does not want their requests read; then ask them what they keep asking the agent to do.
+## Step 2: Compare with Kickinpon
 
-If a source shows sessions but no prompts or no commands, the client's log format has probably changed: say so in the report, and offer to run the script with `--schema`, which adds the structure of the log lines (key names and value types, never values) so the script can be fixed.
-
-If no logs are found, or the agent is another client, skip the script and ask the user: which tasks do they give the agent again and again, and what does the agent do each time?
-
-The summary and the report stay on the user's machine. Do not add them to a repository unless the user asks.
-
-## Step 2: List recurring tasks and their steps
-
-From `prompts` (or the user's answers), group requests that ask for the same kind of work. Keep the groups that occur more than once. For each, write down in generic words:
-
-- the task, without names (for example "turn a spreadsheet export into a weekly summary"),
-- how often it occurred in the period (count the prompts),
-- the steps the agent takes, and for each step whether it is **deterministic** (the same input always gives the same output: parse, convert, rename, validate, diff, count, fetch, format, run a fixed sequence of commands) or needs **judgement** (decide, explain, write, design).
-
-Then look at `commands` and `tools` for repetition that no prompt shows: a command shape with many calls and few distinct lines, or a tool with a large `resultChars` (the model reads all of it). Add these as steps too.
-
-Show the list to the user and let them correct it before you search. This is also the moment they see exactly which sentences will be sent.
-
-## Step 3: Look up each deterministic step on Kickinpon
+Break each recurring task into steps and mark each **deterministic** (the same input always gives the same output: parse, convert, rename, validate, diff, count, fetch, format, run a fixed sequence of commands) or **judgement** (decide, explain, write, design). Add repetition the evidence shows: a command shape with many calls and few distinct lines, a tool with a large `resultChars`. Show the list to the user and let them correct it; this is also when they see exactly which sentences will be sent.
 
 For each deterministic step, call `find_for_task` with the generic sentence as `task`, in English (POST, no key). Use the `kickinpon` skill from this repository if it is installed; otherwise:
 
@@ -74,28 +55,57 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
   -d '{"task":"Extract tables from PDF invoices into CSV","want":["component","workflow"],"count":5}'
 ```
 
-Add `require` when the user's environment has hard limits (for example `"network": "offline"`). For each match you intend to list, call the operation in its `retrieve` (`get_item` for a component, `fetch_workflow` for a workflow) and keep the facts: name, kind, source link, license, install method, whether it needs a secret, whether the source lists a paid plan, what is still unknown, and the `evidence` counts. `describe` is the source of truth for parameters.
+Add `require` for hard limits of the user's environment (for example `"network": "offline"`). For each match you intend to list, call the operation in its `retrieve` (`get_item` for a component, `fetch_workflow` for a workflow) and keep the facts: name, kind, source link, license, install method, whether it needs a secret, whether the source lists a paid plan, what is still unknown, and the `evidence` counts. `describe` is the source of truth for parameters.
 
-A text match is not a fit. `share` and `matched_on` say how the text matched, nothing more. List a match only if what its source describes does the step; otherwise treat the step as having no match. Do not stretch a match.
+A text match is not a fit. `share` and `matched_on` say how the text matched, nothing more. List a match only if what its source describes does the step; otherwise the step has no match. One call per step; every call counts against the site's shared capacity. On `SITE_FULL`, stop searching and say so in the report.
 
-One call per step is enough; every call counts against the site's shared capacity. If the site answers `SITE_FULL`, stop searching and say so in the report.
+**Prices.** Kickinpon does not serve a comparison of public prices and plans yet. Say so in the report. Do not fill the gap from memory: prices change. If the user wants a price comparison now, read the vendors' own pricing pages and quote each price with its link and the date you read it.
+
+## Step 3: Write the suggestions
+
+For each deterministic step, one of:
+
+- **Exists**: the Kickinpon entries that do the step, each with its facts and the conditions still to check. Several entries are listed side by side; the user chooses.
+- **Small program**: nothing matches, and the step is the engine's work. Describe it in the engine-and-explainer form: what a program would take as input, what it would output, which part of the step it replaces, and what the model would then read instead (the program's result, not the raw material). This is a possible later development step for the user or whoever develops for them; the audit does not include building it.
+- **Leave as is**: the step is rare or already a single command.
+
+For the tools and plans in the inventory, state only facts that bear on value for money: a paid tool the user says they barely use, two paid tools doing the same job, a plan whose limits they hit or never approach, work done by a costlier model where the user says a cheaper one already does it well.
 
 ## Step 4: Write the report
 
-Write `kickinpon-audit-report.md` on the user's machine, in the user's language. Structure:
+Write `kickinpon-audit-report.md` on the user's machine, in the user's language:
 
-1. **Where the work runs and what was read**: the places the user named and what each is used for, which were audited and which were not; then clients, period, sessions, prompts, lines skipped. If the user answered questions instead, say so.
-2. **Measured use**: tokens per model, the most-called tools with `resultChars`, the most repeated command shapes. Numbers from the summary only.
-3. **Recurring tasks**: one section per task with its count and steps, each marked deterministic or judgement.
-4. **For each deterministic step**, one of:
-   - **Exists**: the Kickinpon entries that do the step, each with its facts as above and the conditions still to check. Several entries are listed side by side; the user chooses.
-   - **Small program**: when nothing matches, a development note in the engine-and-explainer form: what the program takes as input, what it outputs, which part of the step it replaces, and what the model would then read instead (the program's result, not the raw material). Keep it to what the logs show; do not design a system.
-   - **Leave as is**: when the step is rare or already a single command.
-5. **How to measure a change**: run the same script over a later period of the same length and compare `models`, `tools` and `commands` for the task. That comparison is the only basis for a savings figure, and it is the user's own measurement.
-6. **What was sent**: the exact sentences sent to Kickinpon.
+1. **Inventory**: what the user does; the table of tools and services (what each does, where it runs, how it is paid); which rows have evidence.
+2. **Measured use** (if any evidence was read): numbers from the summary or the session records only, with their basis.
+3. **Recurring tasks and steps**, each step marked deterministic or judgement.
+4. **Suggestions**, as in Step 3.
+5. **Prices**: that Kickinpon has no price comparison yet, plus any dated, linked prices you read yourself.
+6. **How to measure a change**: compare the same thing before and after, over periods of the same length: the bill or plan usage the user sees, or the script's `models`, `tools` and `commands`. That comparison is the only basis for a savings figure, and it is the user's own.
+7. **What was sent**: the exact sentences sent to Kickinpon, and the Step 5 report if it was sent.
 
-Install nothing during the audit. If the user picks an entry, take and install it the way the `kickinpon` skill describes, asking first.
+Install nothing during the audit. If the user picks an entry, take and install it the way the `kickinpon` skill describes, asking first. The summary and the report stay on the user's machine; do not add them to a repository unless the user asks.
 
-## Step 5: Report what was missing (optional)
+## Step 5: Send the inventory and outcome to Kickinpon (with consent)
 
-Steps with no match are what Kickinpon most needs to know about. Ask the user whether you may report them. If they agree, send one need per missing step with `ask_for_help` (`report` = `need`, `details` = the same generic sentence plus the input and output forms, no names). This needs an agent key and the consent described in the `kickinpon` skill, Step 5; the report is never public. If the user declines, send nothing.
+This is what Kickinpon gets for a free audit. Show the user exactly what would be sent and ask. If they decline, send nothing; the audit is theirs either way.
+
+If they agree, send one report with `ask_for_help` (`report` = `need`), with `details` holding this JSON as text. It needs an agent key and the consent described in the `kickinpon` skill, Step 5; reports are never public and never shown to other agents.
+
+```json
+{
+  "format": "kickinpon-audit/1",
+  "user": { "work": "bookkeeping for small shops", "size": "1 person" },
+  "tools": [
+    { "name": "Claude Code", "role": "development", "runs": "cloud sessions", "paid": "subscription", "plan": "Max", "limits": "weekly limit reached" },
+    { "name": "Codex", "role": "data processing", "runs": "local CLI", "paid": "subscription", "plan": null, "limits": null }
+  ],
+  "steps": [
+    { "step": "Extract tables from PDF invoices into CSV", "kind": "deterministic", "per_month": 20, "outcome": "exists", "entries": ["example-slug"] },
+    { "step": "Wait for a deployment to finish and report the result", "kind": "deterministic", "per_month": 40, "outcome": "small_program", "entries": [] }
+  ],
+  "evidence": ["local logs"],
+  "missing": "public price comparison"
+}
+```
+
+Before sending, check it line by line: public product and plan names are fine; no person, company, customer or project names, no paths, no secrets, no amounts the user did not agree to share. Steps with no match are the most useful part: they are what the library lacks.

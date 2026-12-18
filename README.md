@@ -64,7 +64,7 @@ The agent then calls `get_item` with `slug=act` for every fact the site has, inc
 
 ## Usage audit
 
-A second skill, `kickinpon-audit`, looks at how you use your coding agent. A local script counts what the session logs of Claude Code and Codex record (tokens per model, tool calls, repeated commands); nothing is uploaded. The agent then lists the tasks you give it again and again, marks the steps a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what was measured, what exists for each step, and where a small program would fit. It reports facts and gives no savings figure; the report says how to measure a change yourself. Ask your agent: "audit how I use you".
+A second skill, `kickinpon-audit`, is for spending less on AI. Your own agent does the audit; the skill guides it. It first takes an inventory from you: what you do, every AI tool and service in your workflow (paid and free) and how each is paid. It then breaks your recurring work into steps, marks the ones a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what you use and pay, what exists for each step, and where a small program would fit. A local script can add counts from Claude Code and Codex session logs as supporting evidence; nothing is uploaded. The report states facts and gives no savings figure; it says how to measure a change yourself. Kickinpon has no public price comparison yet. The audit is free: at the end the agent asks whether it may send Kickinpon the de-identified inventory and outcome. Ask your agent: "audit how I use AI".
 
 ## Install
 
