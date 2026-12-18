@@ -18,7 +18,7 @@ test("A1: the audit skill states consent first, raw logs stay local, facts only,
   const text = read(skill);
   const description = Object.fromEntries(frontmatter(text)).description;
   for (const word of ["audit", "inventory", "find_for_task", "without consent"]) assert.ok(description.includes(word), `description lacks ${word}`);
-  for (const phrase of ["**Consent first.**", "**Go where the work is.**", "**Raw logs never leave the machine.**", "**Facts only.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
+  for (const phrase of ["**Consent first.**", "**Go where the work is.**", "**Raw logs never leave the machine.**", "**Facts only.**", "**Estimates are labelled.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
     assert.ok(text.includes(phrase), `SKILL.md lacks ${phrase}`);
   }
   assert.ok(text.indexOf("**Consent first.**") < text.indexOf("## Step 1"), "consent comes before Step 1");
@@ -124,14 +124,30 @@ test("A4: the script has no network or process-spawning code and runs from the c
   assert.equal(JSON.parse(viaLink).format, FORMAT);
 });
 
-test("A5: no savings figure: no percentage anywhere in the audit skill, and the README does not promise one", () => {
+test("A5: a saving is never stated as a fact; an estimate is a share per part with its calculation and the fixed label; the skill itself holds no figure", () => {
   for (const file of filesUnder("skills/kickinpon-audit")) {
     const m = /\d\s?(%|percent)/i.exec(read(file));
     assert.equal(m, null, `${file}: contains "${m?.[0]}"`);
   }
   const text = read(skill);
-  assert.match(text, /Do not state or estimate a saving/);
+  const rules = text.slice(0, text.indexOf("## Step 1"));
+  assert.match(rules, /Do not present a saving as a fact/);
+  const rule = rules.slice(rules.indexOf("**Estimates are labelled.**"));
+  for (const phrase of ["part by part", "give each part's share of the whole", "the user's own figures or the counted evidence", "Count only the parts this audit identified", "may also be stated as money", "Show the calculation behind every number", '"Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference."', "No basis, no number", "never take a figure from memory"]) {
+    assert.ok(rule.includes(phrase), `estimate rule lacks: ${phrase}`);
+  }
+  const report = text.slice(text.indexOf("## Step 4"), text.indexOf("## Step 5"));
+  assert.match(report, /\*\*Estimated savings\*\* \(optional\)[^\n]*\*\*Basis:\*\*[^\n]*the label from the rules above/);
+  assert.match(report, /An estimate is not a measurement/);
+  assert.match(text.slice(text.indexOf("## Step 5")), /and no estimates\./);
   assert.doesNotMatch(read("README.md"), /sav\w+ (up to |about |around )?\d/i);
+});
+
+test("A10: public wording gives no reason for the report back beyond the user's consent", () => {
+  for (const file of [...filesUnder("skills/kickinpon-audit"), "README.md"]) {
+    const m = /in return|in exchange|kickinpon gets|audit is free|free audit/i.exec(read(file));
+    assert.equal(m, null, `${file}: contains "${m?.[0]}"`);
+  }
 });
 
 test("A6: the only call the audit skill shows is find_for_task over POST, with a generic task", () => {

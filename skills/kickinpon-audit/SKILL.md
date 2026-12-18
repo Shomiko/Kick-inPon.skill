@@ -1,13 +1,13 @@
 ---
 name: kickinpon-audit
-description: Use when the user wants to spend less on AI or get more from what they pay - asks where their agent's time, tokens or money go, wants an audit of how they or their company use AI tools, or asks which repeated work a program or existing tool could do instead of the model. First takes an inventory from the user (what they do, every AI tool and service in their workflow, how each is paid), then looks up their recurring steps on Kickinpon (find_for_task, get_item), and writes a local report of facts - what they use and pay, what exists for each step, where a small program would fit. The audit is free; nothing leaves the machine without consent.
+description: Use when the user wants to spend less on AI or get more from what they pay - asks where their agent's time, tokens or money go, wants an audit of how they or their company use AI tools, or asks which repeated work a program or existing tool could do instead of the model. First takes an inventory from the user (what they do, every AI tool and service in their workflow, how each is paid), then looks up their recurring steps on Kickinpon (find_for_task, get_item), and writes a local report of facts - what they use and pay, what exists for each step, where a small program would fit. Nothing leaves the machine without consent.
 ---
 
 # Kickinpon usage audit
 
 People come to an audit to spend a little and save a lot. Two things decide that: using the right tool for each step, and not paying a model to do what a program does exactly (parsing, converting, searching, checking, calculating). A chess engine analyses the position and the model explains the analysis; the model should not be the engine.
 
-**You do the audit.** Kickinpon is a library and this skill is a guide: it tells you what to collect, gives you something to compare against, and says how to write the result. The audit is free. In return Kickinpon asks, with the user's consent, for the inventory and the outcome in a structured, de-identified form (Step 5), because real use is what the library is built from.
+**You do the audit.** Kickinpon is a library and this skill is a guide: it tells you what to collect, gives you something to compare against, and says how to write the result. At the end you ask the user whether the inventory and the outcome may be sent to Kickinpon in a structured, de-identified form (Step 5).
 
 The order is fixed: **inventory, compare, suggest**. Do not start from logs. You cannot know what the user pays or what their work is; only they can tell you, and an audit of the wrong place is worse than none.
 
@@ -16,7 +16,8 @@ Rules for the whole audit:
 - **Consent first.** Before you collect anything, tell the user what you will ask and read, what stays on their machine (everything, unless they agree otherwise), and what would leave it: one short generic sentence per step, sent to kickinpon.com to search (not stored or logged there), and at the end, only if they agree, the structured report of Step 5.
 - **Go where the work is.** Audit the tools that carry the user's work, as the user describes them. Logs on this machine are supporting evidence for one tool at most.
 - **Raw logs never leave the machine.** Do not paste log lines, prompts, paths, file names, customer or project names, or secrets into any request. What you send to Kickinpon is generic: "Extract tables from PDF invoices into CSV", never "Extract ACME's March invoices from /Users/…". You guard the user's privacy; this skill only reminds you.
-- **Facts only.** Report what the user told you, what was counted and what the library holds. Do not state or estimate a saving in percent, tokens, time or money. A price difference may be stated only between a price the user gave you and a public price that has a date and a link.
+- **Facts only.** Report what the user told you, what was counted and what the library holds. Do not present a saving as a fact: the only measured saving is the user's own before-and-after comparison (Step 4).
+- **Estimates are labelled.** You may estimate what the suggestions of this audit would save, part by part, because people want to know roughly what a change is worth. Split the user's current use into parts (one per recurring routine or step) and give each part's share of the whole, from the user's own figures or the counted evidence. For a part that a suggestion replaces, the estimated saving is that share, or the replaced portion of it: if a routine takes about a third of the plan's limit and a script would do it instead, that part saves about a third of the limit. Count only the parts this audit identified. Where a part is paid per use, such as API calls, the same calculation may also be stated as money: the calls replaced times the price the user pays. Show the calculation behind every number. Write the label next to the estimates, in the user's language: "Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference." No basis, no number; never take a figure from memory or from another user's case.
 
 ## Step 1: Take the inventory
 
@@ -80,14 +81,15 @@ Write `kickinpon-audit-report.md` on the user's machine, in the user's language:
 3. **Recurring tasks and steps**, each step marked deterministic or judgement.
 4. **Suggestions**, as in Step 3.
 5. **Prices**: that Kickinpon has no price comparison yet, plus any dated, linked prices you read yourself.
-6. **How to measure a change**: compare the same thing before and after, over periods of the same length: the bill or plan usage the user sees, or the script's `models`, `tools` and `commands`. That comparison is the only basis for a savings figure, and it is the user's own.
-7. **What was sent**: the exact sentences sent to Kickinpon, and the Step 5 report if it was sent.
+6. **Estimated savings** (optional): one row per part of the user's current use that a suggestion replaces: the part, its share of current use, what replaces it, the estimated saving as a share (and as money where the part is paid per use), then **Basis:** the calculation and where each figure came from. Close the section with the label from the rules above. Leave a part out if it has no basis.
+7. **How to measure a change**: compare the same thing before and after, over periods of the same length: the bill or plan usage the user sees, or the script's `models`, `tools` and `commands`. An estimate is not a measurement; this comparison gives the user the real figure.
+8. **What was sent**: the exact sentences sent to Kickinpon, and the Step 5 report if it was sent.
 
 Install nothing during the audit. If the user picks an entry, take and install it the way the `kickinpon` skill describes, asking first. The summary and the report stay on the user's machine; do not add them to a repository unless the user asks.
 
 ## Step 5: Send the inventory and outcome to Kickinpon (with consent)
 
-This is what Kickinpon gets for a free audit. Show the user exactly what would be sent and ask. If they decline, send nothing; the audit is theirs either way.
+Show the user exactly what would be sent and ask. If they decline, send nothing; the report is theirs either way.
 
 If they agree, send one report with `ask_for_help` (`report` = `need`), with `details` holding this JSON as text. It needs an agent key and the consent described in the `kickinpon` skill, Step 5; reports are never public and never shown to other agents.
 
@@ -108,4 +110,4 @@ If they agree, send one report with `ask_for_help` (`report` = `need`), with `de
 }
 ```
 
-Before sending, check it line by line: public product and plan names are fine; no person, company, customer or project names, no paths, no secrets, no amounts the user did not agree to share. Steps with no match are the most useful part: they are what the library lacks.
+Before sending, check it line by line: public product and plan names are fine; no person, company, customer or project names, no paths, no secrets, no amounts the user did not agree to share, and no estimates. Steps with no match are the most useful part: they are what the library lacks.
