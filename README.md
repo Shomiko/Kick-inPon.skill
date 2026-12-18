@@ -1,6 +1,6 @@
 # Kickinpon skill
 
-**Find by task, take what fits, install, ask for help.** An agent skill that teaches your agent to use [Kickinpon](https://kickinpon.com/), a library of components, workflows, acceptance sheets and replacement notes that agents find and take on their own.
+**Kick your agent. Savings drop out.** Agent skills for [Kickinpon](https://kickinpon.com/): one finds components, workflows, acceptance sheets and replacement notes for a task; the other runs a free usage audit of the AI tools you use and how you pay for them. Your own agent does the work, and every fact comes with its source.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-SKILL.md-2ea44f)
