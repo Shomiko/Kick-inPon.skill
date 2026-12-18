@@ -2,23 +2,46 @@
 // Local usage summary for the kickinpon-audit skill.
 // Reads the session logs that coding agents keep on this machine (Claude Code, Codex) and prints counts as JSON.
 // It only reads local files and writes local output: it has no network code, and it never copies command
-// arguments, file paths, file contents or tool output into the summary. User prompts are included only with --prompts.
+// arguments, file paths, script names, file contents or tool output into the summary (program names on the PATH are kept). User prompts are included only with --prompts.
 // Node 18+, no dependencies.
 //
-// Usage: node usage-summary.mjs [--days 30] [--prompts] [--out FILE] [--claude-dir DIR] [--codex-dir DIR]
-import { createReadStream, existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+// Usage: node usage-summary.mjs [--days 30] [--prompts] [--schema] [--out FILE] [--claude-dir DIR] [--codex-dir DIR]
+// --schema adds the structure of the log lines (key names and value types, never values), for fixing the script when a log format changes.
+import { createReadStream, existsSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const FORMAT = "kickinpon-usage-summary/1";
 const PROMPT_CHARS = 300;
 const PROMPT_LIMIT = 300;
-// Programs whose first argument is a public subcommand name (kept in the shape). For every other program only the name is kept.
-const WITH_SUBCOMMAND = new Set(["git", "gh", "npm", "pnpm", "yarn", "bun", "docker", "cargo", "go", "pip", "pip3", "uv", "kubectl", "brew", "apt", "apt-get", "make", "terraform", "wrangler"]);
+// Subcommands kept in the shape: only these fixed, public names. Any other first argument (a script name, a package, a target) is dropped.
+const SUBCOMMANDS = {
+  git: "add am apply bisect blame branch checkout cherry-pick clean clone commit config describe diff fetch grep init log ls-files ls-remote ls-tree merge mv pull push rebase reflog remote reset restore rev-list rev-parse revert rm show stash status submodule switch tag worktree",
+  gh: "api auth issue pr release repo run search workflow",
+  npm: "ci exec init install link ls outdated pack publish run start test uninstall update version view",
+  pnpm: "add dlx exec install remove run test update",
+  yarn: "add install remove run test",
+  docker: "build compose exec images inspect logs ps pull push rm rmi run start stop",
+  cargo: "add bench build check clippy doc fmt install run test update",
+  go: "build fmt generate get install mod run test vet",
+  pip: "download freeze install list show uninstall",
+  pip3: "download freeze install list show uninstall",
+  uv: "add lock pip remove run sync tool venv",
+  kubectl: "apply create delete describe exec get logs rollout scale",
+  brew: "info install list search uninstall update upgrade",
+};
+for (const k of Object.keys(SUBCOMMANDS)) SUBCOMMANDS[k] = new Set(SUBCOMMANDS[k].split(" "));
+const SCRIPT_FILE = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|php|command)$/;
 // Options of those programs that take a value: the value is skipped, so it is never read as the subcommand.
 const VALUE_OPTIONS = new Set(["-C", "-c", "-n", "-f", "-w", "-p", "-R", "--namespace", "--context", "--prefix", "--cwd", "--dir", "--file", "--filter", "--workspace", "--project", "--repo", "--git-dir", "--work-tree", "--manifest-path", "--config", "--kubeconfig", "--host", "-H"]);
-const WRAPPERS = new Set(["sudo", "time", "env", "command", "exec", "nohup", "timeout"]);
+// Shell syntax words: not programs. Words in LEADING are dropped and the rest of the command is read; a command that starts with a word in SKIPPED is not counted.
+const LEADING = new Set(["do", "then", "else", "!", "{", "if", "elif", "while", "until"]);
+const SKIPPED = new Set(["for", "case", "esac", "fi", "done", "break", "continue", "exit", "return", "set", "export", "local", "unset", "}", "in", "function", "true", "false", ":"]);
+const WRAPPERS = new Set(["sudo", "time", "env", "command", "exec", "nohup", "timeout", "nice", "xargs"]);
+// Options of those wrappers that take a value.
+const WRAPPER_VALUE_OPTIONS = new Set(["-u", "-g", "-k", "-s", "-n", "-C", "-I", "-P", "-L", "--user", "--group", "--signal", "--kill-after"]);
 
 /** Split a shell line into simple commands on unquoted ; | & and newlines. Stops at a heredoc. */
 export function splitCommands(line) {
@@ -34,6 +57,9 @@ export function splitCommands(line) {
     } else if (c === "'" || c === '"') { quote = c; cur += c; }
     else if (c === "\\") { cur += c + (line[i + 1] ?? ""); i++; }
     else if (c === "<" && line[i + 1] === "<") { break; }
+    else if (c === "#" && (i === 0 || /\s/.test(line[i - 1]))) { while (i < line.length && line[i] !== "\n") i++; out.push(cur); cur = ""; }
+    else if (c === "$" && line[i + 1] === "(") { cur += " "; i++; out.push(cur); cur = ""; }
+    else if (c === "`") { out.push(cur); cur = ""; }
     else if (c === ";" || c === "|" || c === "&" || c === "\n" || c === "(" || c === ")") { out.push(cur); cur = ""; }
     else cur += c;
   }
@@ -41,24 +67,30 @@ export function splitCommands(line) {
   return out.map((s) => s.trim()).filter(Boolean);
 }
 
-/** The shape of one simple command: program name, plus the subcommand for well-known tools. No other arguments. */
+/** The shape of one simple command: program name, plus the subcommand for well-known tools. No other arguments. Null for shell syntax (loops, conditions, assignments). */
 export function commandShape(simple) {
-  const words = simple.split(/\s+/);
+  const words = simple.split(/\s+/).filter(Boolean);
   let i = 0;
-  while (i < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]) || WRAPPERS.has(words[i]) || /^-/.test(words[i]) || /^\d+[smh]?$/.test(words[i]))) i++;
+  while (i < words.length && LEADING.has(words[i])) i++;
+  if (i >= words.length || SKIPPED.has(words[i]) || /^[A-Za-z_][A-Za-z0-9_]*=[^\s]*$/.test(words.slice(i).join(" ")) || /^[^\s]*\)$/.test(words[i])) return null;
+  for (; i < words.length; i++) {
+    if (WRAPPER_VALUE_OPTIONS.has(words[i])) { i++; continue; }
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]) || WRAPPERS.has(words[i]) || /^-/.test(words[i]) || /^\d+(\.\d+)?[smhd]?$/.test(words[i])) continue;
+    break;
+  }
   const first = words[i];
   if (!first || !/^[A-Za-z0-9_.\/@+~-]+$/.test(first)) return "(other)";
+  // A path or a script file is the user's own program: its name is not kept.
   const program = basename(first);
   if (!program) return "(other)";
-  if (!WITH_SUBCOMMAND.has(program)) return program;
-  let sub = null;
+  const known = SUBCOMMANDS[program];
+  if (!known) return first.includes("/") || SCRIPT_FILE.test(program) ? "(script)" : program;
   for (let j = i + 1; j < words.length; j++) {
     if (VALUE_OPTIONS.has(words[j])) { j++; continue; }
     if (/^-/.test(words[j])) continue;
-    sub = words[j];
-    break;
+    return known.has(words[j]) ? program + " " + words[j] : program;
   }
-  return sub && /^[a-z][a-z0-9:-]*$/.test(sub) ? program + " " + sub : program;
+  return program;
 }
 
 function* walk(dir) {
@@ -74,6 +106,29 @@ function* walk(dir) {
 }
 
 const textLength = (v) => (v == null ? 0 : typeof v === "string" ? v.length : Array.isArray(v) ? v.reduce((n, x) => n + textLength(typeof x === "object" && x ? x.text ?? x.content ?? x.output ?? "" : x), 0) : typeof v === "object" ? textLength(v.text ?? v.content ?? v.output ?? "") : String(v).length);
+
+/** Structure of a value with every string, number and name of a free key replaced by its type. Used by --schema only. */
+function shapeOf(v, depth = 0) {
+  if (v === null) return "null";
+  if (Array.isArray(v)) return v.length ? [shapeOf(v[0], depth + 1)] : [];
+  if (typeof v === "string") { try { const j = JSON.parse(v); if (j && typeof j === "object") return { "(json string)": shapeOf(j, depth + 1) }; } catch {} return "string"; }
+  if (typeof v !== "object") return typeof v;
+  if (depth > 4) return "object";
+  const out = {};
+  for (const k of Object.keys(v).sort()) out[/^[A-Za-z][A-Za-z0-9_]{0,30}$/.test(k) ? k : "(key)"] = k === "type" || k === "role" ? String(v[k]).slice(0, 40) : shapeOf(v[k], depth + 1);
+  return out;
+}
+
+function noteSchema(state, o) {
+  if (!state.schema) return;
+  const p = o.payload ?? o.message ?? {};
+  const kind = [o.type, p.type ?? p.role, /call/.test(String(p.type)) ? p.name : null].filter(Boolean).join("/");
+  const text = JSON.stringify(shapeOf(o));
+  const e = state.schema.get(kind) ?? { lines: 0, shapes: new Map() };
+  e.lines++;
+  if (e.shapes.size < 3 || e.shapes.has(text)) e.shapes.set(text, (e.shapes.get(text) ?? 0) + 1);
+  state.schema.set(kind, e);
+}
 
 function newState(client, dir) {
   return { client, dir, found: existsSync(dir), files: 0, linesRead: 0, linesSkipped: 0, sessions: new Set(), models: new Map(), tools: new Map(), commands: new Map(), prompts: [], promptCount: 0, first: null, last: null, callTool: new Map() };
@@ -102,6 +157,7 @@ function addCommandLine(state, session, line) {
   if (typeof line !== "string" || !line.trim()) return;
   for (const simple of splitCommands(line)) {
     const shape = commandShape(simple);
+    if (shape === null) continue;
     const c = state.commands.get(shape) ?? { calls: 0, sessions: new Set(), lines: new Set() };
     c.calls++;
     c.sessions.add(session);
@@ -132,6 +188,7 @@ async function eachLine(path, fn, state) {
     let obj;
     try { obj = JSON.parse(raw); } catch { state.linesSkipped++; continue; }
     state.linesRead++;
+    noteSchema(state, obj);
     try { fn(obj); } catch { state.linesSkipped++; }
   }
 }
@@ -228,10 +285,11 @@ async function readCodex(state, cutoff, withPrompts) {
 
 const byCalls = (a, b) => b.calls - a.calls || (a.tool ?? a.shape).localeCompare(b.tool ?? b.shape);
 
-export async function summarize({ claudeDir, codexDir, days = 30, prompts = false, now = Date.now() } = {}) {
+export async function summarize({ claudeDir, codexDir, days = 30, prompts = false, schema = false, now = Date.now() } = {}) {
   const cutoff = now - days * 86400000;
   const claude = newState("claude-code", claudeDir ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects"));
   const codex = newState("codex", codexDir ?? join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions"));
+  if (schema) { claude.schema = new Map(); codex.schema = new Map(); }
   await readClaude(claude, cutoff, prompts);
   await readCodex(codex, cutoff, prompts);
   const states = [claude, codex];
@@ -239,12 +297,15 @@ export async function summarize({ claudeDir, codexDir, days = 30, prompts = fals
     format: FORMAT,
     generatedAt: new Date(now).toISOString(),
     days,
-    note: "Counts read from local session logs. Command shapes keep the program name (and the subcommand of well-known tools) only; arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record.",
+    note: "Counts read from local session logs. Command shapes keep the name of a program found on the PATH (and a subcommand from a fixed list for well-known tools); a program given by path or a script file is counted as (script). Arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record.",
     sources: states.map((s) => ({ client: s.client, dir: s.dir, found: s.found, files: s.files, sessions: s.sessions.size, userPrompts: s.promptCount, linesRead: s.linesRead, linesSkipped: s.linesSkipped, first: s.first, last: s.last })),
     models: states.flatMap((s) => [...s.models].map(([model, m]) => ({ client: s.client, model, ...m }))),
     tools: states.flatMap((s) => [...s.tools].map(([tool, t]) => ({ client: s.client, tool, calls: t.calls, sessions: t.sessions.size, resultChars: t.resultChars })).sort(byCalls)),
     commands: states.flatMap((s) => [...s.commands].map(([shape, c]) => ({ client: s.client, shape, calls: c.calls, sessions: c.sessions.size, distinctLines: c.lines.size })).sort(byCalls)),
   };
+  if (schema) {
+    out.schema = states.flatMap((s) => [...s.schema].map(([kind, e]) => ({ client: s.client, kind, lines: e.lines, shapes: [...e.shapes].map(([text, lines]) => ({ lines, shape: JSON.parse(text) })) })));
+  }
   if (prompts) {
     const all = states.flatMap((s) => s.prompts).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     out.prompts = all.slice(0, PROMPT_LIMIT);
@@ -258,6 +319,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--prompts") opts.prompts = true;
+    else if (a === "--schema") opts.schema = true;
     else if (a === "--days") opts.days = Number(argv[++i]);
     else if (a === "--out") opts.out = argv[++i];
     else if (a === "--claude-dir") opts.claudeDir = argv[++i];
@@ -268,7 +330,11 @@ function parseArgs(argv) {
   return opts;
 }
 
-if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
+const startedDirectly = () => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+};
+
+if (process.argv[1] && startedDirectly()) {
   try {
     const opts = parseArgs(process.argv.slice(2));
     const text = JSON.stringify(await summarize(opts), null, 2) + "\n";
