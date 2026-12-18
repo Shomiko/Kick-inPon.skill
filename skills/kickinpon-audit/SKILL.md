@@ -23,6 +23,7 @@ Before reading anything, ask the user and write down the answers:
 - Which agents and AI tools do they use, and **which does what** (for example: development in cloud sessions, data processing in a local CLI, drafting in a chat app)?
 - Where does each one run: a local CLI, cloud or web sessions, an IDE, a chat app, an automation platform?
 - Which of these carries most of the work, by their own estimate? Audit that one first.
+- **How do they pay for each one**: a subscription (which plan, and which limits they run into), pay-per-use API billing, or both? Which other tools do they pay for? What a token costs this user depends on that: on a flat subscription the scarce thing is the plan's limit, not a price per token; on API billing it is the bill.
 
 Then pick the source for each place:
 
@@ -85,7 +86,7 @@ One call per step is enough; every call counts against the site's shared capacit
 Write `kickinpon-audit-report.md` on the user's machine, in the user's language. Structure:
 
 1. **Where the work runs and what was read**: the places the user named and what each is used for, which were audited and which were not; then clients, period, sessions, prompts, lines skipped. If the user answered questions instead, say so.
-2. **Measured use**: tokens per model, the most-called tools with `resultChars`, the most repeated command shapes. Numbers from the summary only.
+2. **Measured use**: tokens per model, the most-called tools with `resultChars`, the most repeated command shapes. Numbers from the summary only. State how the user pays (as they told you). If a record carries a cost figure, say what basis it is on (for example list price) and that it is not what a subscriber is charged; do not convert tokens to money yourself unless the user gives you their own prices.
 3. **Recurring tasks**: one section per task with its count and steps, each marked deterministic or judgement.
 4. **For each deterministic step**, one of:
    - **Exists**: the Kickinpon entries that do the step, each with its facts as above and the conditions still to check. Several entries are listed side by side; the user chooses.
