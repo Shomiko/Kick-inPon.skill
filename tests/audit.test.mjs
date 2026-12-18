@@ -1,0 +1,92 @@
+// Offline checks A1-A6 for the usage audit skill (skills/kickinpon-audit). Run: npm test. No network.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { exampleCalls, filesUnder, frontmatter, read, root } from "./lib/skill-files.mjs";
+import { FORMAT, commandShape, splitCommands, summarize } from "../skills/kickinpon-audit/scripts/usage-summary.mjs";
+
+const skill = "skills/kickinpon-audit/SKILL.md";
+const script = "skills/kickinpon-audit/scripts/usage-summary.mjs";
+const fixtures = { claudeDir: join(root, "tests/fixtures/claude"), codexDir: join(root, "tests/fixtures/codex"), days: 30, now: Date.parse("2026-12-15T00:00:00Z") };
+// Strings that appear in the fixture logs as arguments, paths, secrets or names.
+const privateStrings = ["ACME-SECRET", "hunter2", "convert.py", "invoice.pdf", "build-acme", "out.csv", "/Users/x"];
+
+test("A1: the audit skill states consent first, raw logs stay local, facts only, and names the script and the report", () => {
+  const text = read(skill);
+  const description = Object.fromEntries(frontmatter(text)).description;
+  for (const word of ["audit", "find_for_task", "nothing is uploaded"]) assert.ok(description.includes(word), `description lacks ${word}`);
+  for (const phrase of ["**Consent first.**", "**Raw logs never leave the machine.**", "**Facts only.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
+    assert.ok(text.includes(phrase), `SKILL.md lacks ${phrase}`);
+  }
+  assert.ok(text.indexOf("**Consent first.**") < text.indexOf("## Step 1"), "consent comes before Step 1");
+});
+
+test("A2: the script counts the fixture logs (tokens once per answer, tools, command shapes, period filter)", async () => {
+  const s = await summarize(fixtures);
+  assert.equal(s.format, FORMAT);
+  const src = Object.fromEntries(s.sources.map((x) => [x.client, x]));
+  assert.deepEqual([src["claude-code"].sessions, src["claude-code"].userPrompts, src["claude-code"].linesSkipped], [1, 1, 1]);
+  assert.deepEqual([src.codex.sessions, src.codex.userPrompts, src.codex.linesSkipped], [1, 1, 0]);
+  assert.deepEqual(s.models, [
+    { client: "claude-code", model: "claude-x", turns: 2, input: 110, output: 25, cacheRead: 1000, cacheWrite: 50 },
+    { client: "codex", model: "gpt-y", turns: 2, input: 200, output: 60, cacheRead: 700, cacheWrite: 0 },
+  ]);
+  assert.deepEqual(s.tools, [
+    { client: "claude-code", tool: "Bash", calls: 2, sessions: 1, resultChars: 10 },
+    { client: "claude-code", tool: "Read", calls: 1, sessions: 1, resultChars: 5 },
+    { client: "codex", tool: "exec_command", calls: 1, sessions: 1, resultChars: 0 },
+    { client: "codex", tool: "shell", calls: 1, sessions: 1, resultChars: 16 },
+  ]);
+  const shapes = Object.fromEntries(s.commands.map((c) => [c.client + ":" + c.shape, [c.calls, c.distinctLines]]));
+  assert.deepEqual(shapes, {
+    "claude-code:git status": [2, 1], "claude-code:cd": [1, 1], "claude-code:head": [1, 1], "claude-code:python3": [1, 1],
+    "codex:npm test": [2, 1], "codex:npm run": [1, 1],
+  });
+  assert.equal(s.prompts, undefined);
+});
+
+test("A2: command shapes keep the program and a well-known subcommand only", () => {
+  assert.deepEqual(splitCommands("a 'x; y' && b | c\nd <<EOF\nsecret\nEOF"), ["a 'x; y'", "b", "c", "d"]);
+  assert.equal(commandShape("FOO=1 sudo /usr/local/bin/git -C /private/repo commit -m secret"), "git commit");
+  assert.equal(commandShape("git -C myproject status"), "git status");
+  assert.equal(commandShape("./scripts/run.sh --token abc"), "run.sh");
+  assert.equal(commandShape("npm run secret-script"), "npm run");
+  assert.equal(commandShape("npx private-package"), "npx");
+  assert.equal(commandShape("$(whoami)"), "(other)");
+});
+
+test("A3: no argument, path, secret or prompt text reaches the summary; prompts appear only with --prompts, cut to 300 characters", async () => {
+  const plain = JSON.stringify({ ...(await summarize(fixtures)), sources: [] });
+  for (const p of privateStrings) assert.ok(!plain.includes(p), `summary contains ${p}`);
+  const withPrompts = await summarize({ ...fixtures, prompts: true });
+  assert.equal(withPrompts.prompts.length, 2);
+  for (const p of withPrompts.prompts) assert.ok(p.text.length <= 300);
+  const rest = JSON.stringify({ ...withPrompts, prompts: [], sources: [] });
+  for (const p of privateStrings) assert.ok(!rest.includes(p), `summary outside prompts contains ${p}`);
+});
+
+test("A4: the script has no network or process-spawning code and runs from the command line", () => {
+  const code = read(script);
+  const imports = [...code.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(imports, ["node:fs", "node:os", "node:path", "node:readline"]);
+  assert.doesNotMatch(code, /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|https?:\/\/|WebSocket|XMLHttpRequest/);
+  const out = execFileSync(process.execPath, [join(root, script), "--claude-dir", fixtures.claudeDir, "--codex-dir", fixtures.codexDir, "--days", "100000"], { encoding: "utf8" });
+  assert.equal(JSON.parse(out).format, FORMAT);
+});
+
+test("A5: no savings figure: no percentage anywhere in the audit skill, and the README does not promise one", () => {
+  for (const file of filesUnder("skills/kickinpon-audit")) {
+    const m = /\d\s?(%|percent)/i.exec(read(file));
+    assert.equal(m, null, `${file}: contains "${m?.[0]}"`);
+  }
+  const text = read(skill);
+  assert.match(text, /Do not state or estimate a saving/);
+  assert.doesNotMatch(read("README.md"), /sav\w+ (up to |about |around )?\d/i);
+});
+
+test("A6: the only call the audit skill shows is find_for_task over POST, with a generic task", () => {
+  const calls = exampleCalls(skill);
+  assert.deepEqual(calls.map((c) => [c.op, c.method]), [["find_for_task", "POST"]]);
+  assert.ok(read("README.md").includes("skills/kickinpon-audit/"), "README lists the audit skill");
+});
