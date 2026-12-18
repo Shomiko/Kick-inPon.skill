@@ -28,8 +28,10 @@ It reads Claude Code logs (`~/.claude/projects`) and Codex logs (`~/.codex/sessi
 - `sources`: per client, how many sessions and prompts were found, the period covered, and `linesSkipped` (lines the script could not read; say so in the report if it is not 0).
 - `models`: tokens the logs record per model (`input`, `output`, `cacheRead`, `cacheWrite`) and the number of turns.
 - `tools`: per tool, `calls`, `sessions` and `resultChars` (how many characters the tool returned into the model's context).
-- `commands`: shell commands by shape, the program name plus the subcommand of well-known tools (`git status`, `npm test`), with `calls`, `sessions` and `distinctLines`. Many calls with few distinct lines means the same command was typed again and again. Arguments and paths are not in the summary.
+- `commands`: shell commands by shape, the program name plus the subcommand of well-known tools (`git status`, `npm test`), with `calls`, `sessions` and `distinctLines`. Many calls with few distinct lines means the same command was typed again and again. A program run by path or a script file is counted as `(script)`; shell syntax such as loops is not counted. Arguments, paths and script names are not in the summary.
 - `prompts` (only with `--prompts`): the first 300 characters of the user's requests, newest first, at most 300. Leave `--prompts` out if the user does not want their requests read; then ask them what they keep asking the agent to do.
+
+If a source shows sessions but no prompts or no commands, the client's log format has probably changed: say so in the report, and offer to run the script with `--schema`, which adds the structure of the log lines (key names and value types, never values) so the script can be fixed.
 
 If no logs are found, or the agent is another client, skip the script and ask the user: which tasks do they give the agent again and again, and what does the agent do each time?
 
