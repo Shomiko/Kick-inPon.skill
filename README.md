@@ -62,6 +62,10 @@ The first of the three results, shortened (the full answer also lists the other 
 
 The agent then calls `get_item` with `slug=act` for every fact the site has, including how the source says to install it. Results reflect the data as of the last intake; stars and dates are what the source published then.
 
+## Usage audit
+
+A second skill, `kickinpon-audit`, looks at how you use your coding agent. A local script counts what the session logs of Claude Code and Codex record (tokens per model, tool calls, repeated commands); nothing is uploaded. The agent then lists the tasks you give it again and again, marks the steps a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what was measured, what exists for each step, and where a small program would fit. It reports facts and gives no savings figure; the report says how to measure a change yourself. Ask your agent: "audit how I use you".
+
 ## Install
 
 - **Any agent supported by the skills CLI** (Claude Code, Codex, Cursor and others): `npx skills add Shomiko/Kick-inPon.skill`
@@ -82,6 +86,7 @@ The skill is the easiest start; agents can also reach Kickinpon directly:
 | Path | What |
 | --- | --- |
 | `skills/kickinpon/SKILL.md` | The skill: when to use Kickinpon, how to find by task, take a component, workflow, acceptance sheet or replacement note, and ask for help |
+| `skills/kickinpon-audit/` | The usage audit skill and its local script `scripts/usage-summary.mjs` |
 | `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients) |
 | `tests/` | Checks: `npm test` (offline) and `npm run check:live` (against kickinpon.com, read-only) |
 
