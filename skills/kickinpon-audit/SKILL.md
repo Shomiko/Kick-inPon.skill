@@ -7,19 +7,19 @@ description: Use when the user wants to spend less on AI or get more from what t
 
 An AI use review, also called a usage audit, looks at how the user works with AI: which tools they use, how they pay, and what their session records show. It is one step of using AI better; the library and its ready-made workflows are the others.
 
-People come to an audit to spend a little and save a lot. Two things decide that: using the right tool for each step, and not paying a model to do what a program does exactly (parsing, converting, searching, checking, calculating). A chess engine analyses the position and the model explains the analysis; the model should not be the engine.
+People come to a review to spend a little and save a lot. Two things decide that: using the right tool for each step, and not paying a model to do what a program does exactly (parsing, converting, searching, checking, calculating). A chess engine analyses the position and the model explains the analysis; the model should not be the engine.
 
-**You do the audit.** Kickinpon is a library and this skill is a guide: it tells you what to collect, gives you something to compare against, and says how to write the result. At the end you ask the user whether the inventory and the outcome may be sent to Kickinpon in a structured, de-identified form (Step 5).
+**You do the review.** Kickinpon is a library and this skill is a guide: it tells you what to collect, gives you something to compare against, and says how to write the result. At the end you ask the user whether the inventory and the outcome may be sent to Kickinpon in a structured, de-identified form (Step 5).
 
-The order is fixed: **inventory, compare, suggest**. Do not start from logs. You cannot know what the user pays or what their work is; only they can tell you, and an audit of the wrong place is worse than none.
+The order is fixed: **inventory, compare, suggest**. Do not start from logs. You cannot know what the user pays or what their work is; only they can tell you, and a review of the wrong place is worse than none.
 
-Rules for the whole audit:
+Rules for the whole review:
 
 - **Consent first.** Before you collect anything, tell the user what you will ask and read, what stays on their machine (everything, unless they agree otherwise), and what would leave it: one short generic sentence per step, sent to kickinpon.com to search (not stored or logged there), and at the end, only if they agree, the structured report of Step 5.
-- **Go where the work is.** Audit the tools that carry the user's work, as the user describes them. Logs on this machine are supporting evidence for one tool at most.
+- **Go where the work is.** Review the tools that carry the user's work, as the user describes them. Logs on this machine are supporting evidence for one tool at most.
 - **Raw logs never leave the machine.** Do not paste log lines, prompts, paths, file names, customer or project names, or secrets into any request. What you send to Kickinpon is generic: "Extract tables from PDF invoices into CSV", never "Extract ACME's March invoices from /Users/…". You guard the user's privacy; this skill only reminds you.
 - **Facts only.** Report what the user told you, what was counted and what the library holds. Do not present a saving as a fact: the only measured saving is the user's own before-and-after comparison (Step 4).
-- **Estimates are labelled.** You may estimate what the suggestions of this audit would save, part by part, because people want to know roughly what a change is worth. Split the user's current use into parts (one per recurring routine or step) and give each part's share of the whole, from the user's own figures or the counted evidence. For a part that a suggestion replaces, the estimated saving is that share, or the replaced portion of it: if a routine takes about a third of the plan's limit and a script would do it instead, that part saves about a third of the limit. Count only the parts this audit identified. Where a part is paid per use, such as API calls, the same calculation may also be stated as money: the calls replaced times the price the user pays. Show the calculation behind every number. Write the label next to the estimates, in the user's language: "Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference." No basis, no number; never take a figure from memory or from another user's case.
+- **Estimates are labelled.** You may estimate what the suggestions of this review would save, part by part, because people want to know roughly what a change is worth. Split the user's current use into parts (one per recurring routine or step) and give each part's share of the whole, from the user's own figures or the counted evidence. For a part that a suggestion replaces, the estimated saving is that share, or the replaced portion of it: if a routine takes about a third of the plan's limit and a script would do it instead, that part saves about a third of the limit. Count only the parts this review identified. Where a part is paid per use, such as API calls, the same calculation may also be stated as money: the calls replaced times the price the user pays. Show the calculation behind every number. Write the label next to the estimates, in the user's language: "Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference." No basis, no number; never take a figure from memory or from another user's case.
 
 ## Step 1: Take the inventory
 
@@ -80,7 +80,7 @@ A text match is not a fit. `share` and `matched_on` say how the text matched, no
 For each deterministic step, one of:
 
 - **Exists**: the Kickinpon entries that do the step, each with its facts and the conditions still to check. Several entries are listed side by side; the user chooses.
-- **Small program**: nothing matches, and the step is the engine's work. Describe it in the engine-and-explainer form: what a program would take as input, what it would output, which part of the step it replaces, and what the model would then read instead (the program's result, not the raw material). This is a possible later development step for the user or whoever develops for them; the audit does not include building it.
+- **Small program**: nothing matches, and the step is the engine's work. Describe it in the engine-and-explainer form: what a program would take as input, what it would output, which part of the step it replaces, and what the model would then read instead (the program's result, not the raw material). This is a possible later development step for the user or whoever develops for them; the review does not include building it.
 - **Leave as is**: the step is rare or already a single command.
 
 For the tools and plans in the inventory, state only facts that bear on value for money: a paid tool the user says they barely use, two paid tools doing the same job, a plan whose limits they hit or never approach, work done by a costlier model where the user says a cheaper one already does it well.
@@ -99,7 +99,7 @@ Write `kickinpon-audit-report.md` on the user's machine, in the user's language:
 8. **How to measure a change**: compare the same thing before and after, over periods of the same length: the bill or plan usage the user sees, or the script's `models`, `tools` and `commands`. An estimate is not a measurement; this comparison gives the user the real figure.
 9. **What was sent**: the exact sentences sent to Kickinpon, and the Step 5 report if it was sent.
 
-Install nothing during the audit. If the user picks an entry, take and install it the way the `kickinpon` skill describes, asking first. The summary and the report stay on the user's machine; do not add them to a repository unless the user asks.
+Install nothing during the review. If the user picks an entry, take and install it the way the `kickinpon` skill describes, asking first. The summary and the report stay on the user's machine; do not add them to a repository unless the user asks.
 
 ## Step 5: Send the inventory and outcome to Kickinpon (with consent)
 

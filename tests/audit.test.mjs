@@ -89,9 +89,9 @@ test("A8: inventory first (what the user does, every tool, how each is paid), th
   const at = (phrase) => { const i = text.indexOf(phrase); assert.ok(i >= 0, `SKILL.md lacks ${phrase}`); return i; };
   const order = ["## Step 1: Take the inventory", "**What the user does.**", "**The current workflow.**", "paid and free", "**How each is paid.**", "**Supporting evidence (optional).**", "scripts/usage-summary.mjs --days", "## Step 2: Compare with Kickinpon", "## Step 3: Write the suggestions", "## Step 4: Write the report", "## Step 5: Send the inventory and outcome to Kickinpon (with consent)"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} must come before ${order[i]}`);
-  assert.match(text, /\*\*You do the audit\.\*\*/);
+  assert.match(text, /\*\*You do the review\.\*\*/);
   assert.match(text, /does not serve a comparison of public prices and plans yet/);
-  assert.match(text, /the audit does not include building it/);
+  assert.match(text, /the review does not include building it/);
 });
 
 test("A9: the report sent back is one need report with the user's consent, in the format kickinpon-audit/1, and its example has no private data", () => {
@@ -135,7 +135,7 @@ test("A5: a saving is never stated as a fact; an estimate is a share per part wi
   const rules = text.slice(0, text.indexOf("## Step 1"));
   assert.match(rules, /Do not present a saving as a fact/);
   const rule = rules.slice(rules.indexOf("**Estimates are labelled.**"));
-  for (const phrase of ["part by part", "give each part's share of the whole", "the user's own figures or the counted evidence", "Count only the parts this audit identified", "may also be stated as money", "Show the calculation behind every number", '"Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference."', "No basis, no number", "never take a figure from memory"]) {
+  for (const phrase of ["part by part", "give each part's share of the whole", "the user's own figures or the counted evidence", "Count only the parts this review identified", "may also be stated as money", "Show the calculation behind every number", '"Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference."', "No basis, no number", "never take a figure from memory"]) {
     assert.ok(rule.includes(phrase), `estimate rule lacks: ${phrase}`);
   }
   const report = text.slice(text.indexOf("## Step 4"), text.indexOf("## Step 5"));
