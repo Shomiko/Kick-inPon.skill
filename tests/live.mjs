@@ -61,9 +61,13 @@ for (const call of gets) {
   else console.log(`ok   ${call.url}`);
 }
 
-// 4. the skills index on kickinpon.com (Kick-inPon INC-38): the digest is the SHA-256 of the live archive, and the archive
-//    and the plain files are byte-identical to skills/kickinpon/ here. A difference means Kick-inPon's copy needs a sync PR.
-const skillFileNames = ["SKILL.md", "references/http.md", "references/mcp.md"];
+// 4. the skills index on kickinpon.com (Kick-inPon INC-38, INC-44): for each skill, the digest is the SHA-256 of the live
+//    archive, and the archive and the plain files are byte-identical to skills/<name>/ here. A difference means Kick-inPon's
+//    copy needs a sync PR.
+const indexedSkills = {
+  kickinpon: ["SKILL.md", "references/http.md", "references/mcp.md"],
+  "kickinpon-audit": ["SKILL.md", "scripts/usage-summary.mjs"],
+};
 const origin = new URL(base).origin;
 const getBytes = async (url) => {
   const res = await fetch(url, { headers: { "user-agent": "kickinpon-skill-check" } });
@@ -82,25 +86,26 @@ const untar = (buf) => {
   return out;
 };
 const index = await getJson(`${origin}/.well-known/agent-skills/index.json`);
-const entry = index.body?.skills?.find?.((s) => s.name === "kickinpon");
-if (index.status !== 200 || !index.json || !entry) fail(`agent skills index returned ${index.status}${index.json ? "" : " (not JSON)"} or has no kickinpon entry`);
+if (index.status !== 200 || !index.json) fail(`agent skills index returned ${index.status}${index.json ? "" : " (not JSON)"}`);
+else if (!isDeepStrictEqual(index.body?.skills?.map?.((s) => s.name), Object.keys(indexedSkills))) fail(`agent skills index lists ${JSON.stringify(index.body?.skills?.map?.((s) => s.name))}, expected ${JSON.stringify(Object.keys(indexedSkills))}`);
 else {
-  const archive = await getBytes(new URL(entry.url, `${origin}/.well-known/agent-skills/index.json`).href);
-  const digest = `sha256:${createHash("sha256").update(archive.bytes).digest("hex")}`;
-  if (archive.status !== 200) fail(`skill archive returned ${archive.status}`);
-  else if (entry.digest !== digest) fail(`skills index digest ${entry.digest} is not the SHA-256 of the live archive (${digest})`);
-  else {
+  for (const [skillName, skillFileNames] of Object.entries(indexedSkills)) {
+    const entry = index.body.skills.find((s) => s.name === skillName);
+    const archive = await getBytes(new URL(entry.url, `${origin}/.well-known/agent-skills/index.json`).href);
+    const digest = `sha256:${createHash("sha256").update(archive.bytes).digest("hex")}`;
+    if (archive.status !== 200) { fail(`${skillName}: skill archive returned ${archive.status}`); continue; }
+    if (entry.digest !== digest) { fail(`${skillName}: skills index digest ${entry.digest} is not the SHA-256 of the live archive (${digest})`); continue; }
     const files = untar(gunzipSync(archive.bytes));
     const names = [...files.keys()].sort();
-    if (!isDeepStrictEqual(names, [...skillFileNames].sort())) fail(`skill archive holds ${names.join(", ")}, expected ${skillFileNames.join(", ")}`);
+    if (!isDeepStrictEqual(names, [...skillFileNames].sort())) fail(`${skillName}: skill archive holds ${names.join(", ")}, expected ${skillFileNames.join(", ")}`);
     for (const name of skillFileNames) {
-      const local = readFileSync(new URL(`../skills/kickinpon/${name}`, import.meta.url));
-      if (!files.get(name)?.equals(local)) fail(`${name} in the live archive differs from skills/kickinpon/${name}: sync Kick-inPon's agent-skill/kickinpon/`);
-      const plain = await getBytes(`${origin}/.well-known/agent-skills/kickinpon/${name}`);
-      if (plain.status !== 200 || !plain.bytes.equals(local)) fail(`${origin}/.well-known/agent-skills/kickinpon/${name} returned ${plain.status} or differs from the repository`);
+      const local = readFileSync(new URL(`../skills/${skillName}/${name}`, import.meta.url));
+      if (!files.get(name)?.equals(local)) fail(`${name} in the live archive differs from skills/${skillName}/${name}: sync Kick-inPon's agent-skill/${skillName}/`);
+      const plain = await getBytes(`${origin}/.well-known/agent-skills/${skillName}/${name}`);
+      if (plain.status !== 200 || !plain.bytes.equals(local)) fail(`${origin}/.well-known/agent-skills/${skillName}/${name} returned ${plain.status} or differs from the repository`);
     }
-    if (entry.description !== Object.fromEntries(frontmatter(read("skills/kickinpon/SKILL.md")) ?? []).description) fail("skills index description differs from the SKILL.md description");
-    console.log("ok   agent skills index: digest, archive and plain files match skills/kickinpon/");
+    if (entry.description !== Object.fromEntries(frontmatter(read(`skills/${skillName}/SKILL.md`)) ?? []).description) fail(`${skillName}: skills index description differs from the SKILL.md description`);
+    console.log(`ok   agent skills index: digest, archive and plain files match skills/${skillName}/`);
   }
 }
 

@@ -82,7 +82,7 @@ export function commandShape(simple) {
     break;
   }
   const first = words[i];
-  if (!first || !/^[A-Za-z0-9_.\/@+~-]+$/.test(first)) return "(other)";
+  if (!first || !/^[A-Za-z0-9_./@+~-]+$/.test(first)) return "(other)";
   // A path or a script file is the user's own program: its name is not kept.
   const program = basename(first);
   if (!program) return "(other)";
@@ -114,7 +114,7 @@ const textLength = (v) => (v == null ? 0 : typeof v === "string" ? v.length : Ar
 function shapeOf(v, depth = 0) {
   if (v === null) return "null";
   if (Array.isArray(v)) return v.length ? [shapeOf(v[0], depth + 1)] : [];
-  if (typeof v === "string") { try { const j = JSON.parse(v); if (j && typeof j === "object") return { "(json string)": shapeOf(j, depth + 1) }; } catch {} return "string"; }
+  if (typeof v === "string") { try { const j = JSON.parse(v); if (j && typeof j === "object") return { "(json string)": shapeOf(j, depth + 1) }; } catch { /* not JSON: a plain string */ } return "string"; }
   if (typeof v !== "object") return typeof v;
   if (depth > 4) return "object";
   const out = {};
