@@ -1,11 +1,11 @@
-// Offline checks for the AI use review skill (skills/kickinpon-audit): A1-A10 (INC-40) and V1-V7 (INC-43). Run: npm test. No network.
+// Offline checks for the AI use review skill (skills/kickinpon-audit): A1-A10 (INC-40), V1-V7 (INC-43) and P11 (INC-46). Run: npm test. No network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { exampleCalls, filesUnder, frontmatter, read, root } from "./lib/skill-files.mjs";
+import { allOperations, exampleCalls, filesUnder, frontmatter, read, root } from "./lib/skill-files.mjs";
 import { FORMAT, commandShape, splitCommands, summarize } from "../skills/kickinpon-audit/scripts/usage-summary.mjs";
 
 const skill = "skills/kickinpon-audit/SKILL.md";
@@ -250,4 +250,17 @@ test("V7: the summary format is kickinpon-usage-summary/2 and the public word is
   assert.equal(FORMAT, "kickinpon-usage-summary/2");
   assert.match(read(skill), /^# Kickinpon AI use review$/m);
   assert.ok(read("README.md").includes("## AI use review"));
+});
+
+// ───── INC-46: P11 ─────
+
+test("P11: Step 2 uses find_prices; every price carries its date and link; no record is said plainly; nothing from memory", () => {
+  const text = read(skill);
+  const step2 = text.slice(text.indexOf("## Step 2: Compare with Kickinpon"), text.indexOf("## Step 3: Write the suggestions"));
+  for (const phrase of ["`find_prices`", "the date on its record and its source link", "When there is no record for a name, say so in the report.", "Do not fill the gap from memory"]) {
+    assert.ok(step2.includes(phrase), `Step 2 lacks: ${phrase}`);
+  }
+  assert.ok(allOperations().some((o) => o.name === "find_prices"), "the describe snapshot lists find_prices");
+  // The main skill does not teach prices.
+  assert.ok(!read("skills/kickinpon/SKILL.md").includes("find_prices"));
 });
