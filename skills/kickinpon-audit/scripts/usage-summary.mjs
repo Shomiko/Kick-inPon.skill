@@ -5,6 +5,7 @@
 // arguments, file paths, script names, file contents or tool output into the summary (program names on the PATH are kept). User prompts are included only with --prompts.
 // Node 18+, no dependencies.
 //
+// The summary format is kickinpon-usage-summary/2: it adds per-conversation counts and, with --prompts, a fixed sample of 20 requests.
 // Usage: node usage-summary.mjs [--days 30] [--prompts] [--schema] [--out FILE] [--claude-dir DIR] [--codex-dir DIR]
 // --schema adds the structure of the log lines (key names and value types, never values), for fixing the script when a log format changes.
 import { createReadStream, existsSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -13,9 +14,11 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const FORMAT = "kickinpon-usage-summary/1";
+export const FORMAT = "kickinpon-usage-summary/2";
 const PROMPT_CHARS = 300;
 const PROMPT_LIMIT = 300;
+const SAMPLE_SIZE = 20;
+const LONGEST = 10;
 // Subcommands kept in the shape: only these fixed, public names. Any other first argument (a script name, a package, a target) is dropped.
 const SUBCOMMANDS = {
   git: "add am apply bisect blame branch checkout cherry-pick clean clone commit config describe diff fetch grep init log ls-files ls-remote ls-tree merge mv pull push rebase reflog remote reset restore rev-list rev-parse revert rm show stash status submodule switch tag worktree",
@@ -131,7 +134,7 @@ function noteSchema(state, o) {
 }
 
 function newState(client, dir) {
-  return { client, dir, found: existsSync(dir), files: 0, linesRead: 0, linesSkipped: 0, sessions: new Set(), models: new Map(), tools: new Map(), commands: new Map(), prompts: [], promptCount: 0, first: null, last: null, callTool: new Map() };
+  return { client, dir, found: existsSync(dir), files: 0, linesRead: 0, linesSkipped: 0, sessions: new Set(), models: new Map(), tools: new Map(), commands: new Map(), prompts: [], promptCount: 0, first: null, last: null, callTool: new Map(), conversations: new Map() };
 }
 
 function seen(state, ts) {
@@ -166,7 +169,18 @@ function addCommandLine(state, session, line) {
   }
 }
 
-function addTokens(state, model, add) {
+function conversation(state, session) {
+  let c = state.conversations.get(session);
+  if (!c) { c = { turns: 0, tokens: 0, prompts: 0, promptChars: [] }; state.conversations.set(session, c); }
+  return c;
+}
+
+function addTokens(state, model, add, session) {
+  if (session !== undefined) {
+    const c = conversation(state, session);
+    c.turns += add.turns ?? 0;
+    for (const k of ["input", "output", "cacheRead", "cacheWrite"]) c.tokens += add[k] ?? 0;
+  }
   const m = state.models.get(model) ?? { turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
   m.turns += add.turns ?? 0;
   for (const k of ["input", "output", "cacheRead", "cacheWrite"]) m[k] += add[k] ?? 0;
@@ -178,6 +192,9 @@ function addPrompt(state, session, ts, text, withPrompts) {
   const t = text.trim();
   if (!t || t.startsWith("<") || t.startsWith("Caveat:")) return;
   state.promptCount++;
+  const c = conversation(state, session);
+  c.prompts++;
+  c.promptChars.push(t.length);
   if (withPrompts) state.prompts.push({ client: state.client, session, at: ts ?? null, text: t.slice(0, PROMPT_CHARS) });
 }
 
@@ -213,7 +230,7 @@ async function readClaude(state, cutoff, withPrompts) {
           if (block.name === "Bash") addCommandLine(state, session, block.input?.command);
         }
         // One API answer is written as several lines with the same message id and the same usage: count it once.
-        if (msg.usage) usageById.set(msg.id ?? o.uuid, { model: msg.model ?? "unknown", usage: msg.usage });
+        if (msg.usage) usageById.set(msg.id ?? o.uuid, { model: msg.model ?? "unknown", usage: msg.usage, session });
       } else if (o.type === "user" && msg) {
         seen(state, ts);
         if (typeof msg.content === "string") {
@@ -226,9 +243,9 @@ async function readClaude(state, cutoff, withPrompts) {
         }
       }
     }, state);
-    for (const { model, usage } of usageById.values()) {
+    for (const { model, usage, session } of usageById.values()) {
       if (model === "<synthetic>") continue;
-      addTokens(state, model, { turns: 1, input: usage.input_tokens, output: usage.output_tokens, cacheRead: usage.cache_read_input_tokens, cacheWrite: usage.cache_creation_input_tokens });
+      addTokens(state, model, { turns: 1, input: usage.input_tokens, output: usage.output_tokens, cacheRead: usage.cache_read_input_tokens, cacheWrite: usage.cache_creation_input_tokens }, session);
     }
   }
 }
@@ -278,9 +295,42 @@ async function readCodex(state, cutoff, withPrompts) {
     if (active) state.sessions.add(session);
     if (total) {
       const cached = total.cached_input_tokens ?? 0;
-      addTokens(state, model, { turns, input: Math.max(0, (total.input_tokens ?? 0) - cached), output: total.output_tokens ?? 0, cacheRead: cached });
+      addTokens(state, model, { turns, input: Math.max(0, (total.input_tokens ?? 0) - cached), output: total.output_tokens ?? 0, cacheRead: cached }, session);
     }
   }
+}
+
+const middleAndMax = (values) => {
+  if (!values.length) return { median: 0, max: 0 };
+  const v = [...values].sort((a, b) => a - b);
+  const mid = v.length >> 1;
+  return { median: v.length % 2 ? v[mid] : Math.round((v[mid - 1] + v[mid]) / 2), max: v[v.length - 1] };
+};
+
+/** Per-conversation counts: numbers and the client name only, no session id, path, title or content. */
+function conversationCounts(states) {
+  const all = states.flatMap((s) => [...s.conversations.values()].filter((c) => c.turns > 0 || c.prompts > 0).map((c) => ({ client: s.client, ...c })));
+  const longest = [...all].sort((a, b) => b.tokens - a.tokens || b.turns - a.turns || b.prompts - a.prompts || a.client.localeCompare(b.client)).slice(0, LONGEST);
+  return {
+    count: all.length,
+    turns: middleAndMax(all.map((c) => c.turns)),
+    tokens: middleAndMax(all.map((c) => c.tokens)),
+    promptsPerConversation: middleAndMax(all.map((c) => c.prompts)),
+    promptChars: middleAndMax(all.flatMap((c) => c.promptChars)),
+    longest: longest.map((c) => ({ client: c.client, turns: c.turns, tokens: c.tokens, prompts: c.prompts })),
+  };
+}
+
+/** A fixed sample: evenly spaced over the prompts in time order, so the same logs give the same sample. `next` is the request that followed in the same conversation. */
+function promptSample(all) {
+  const ordered = [...all].sort((a, b) => String(a.at).localeCompare(String(b.at)) || a.client.localeCompare(b.client) || a.text.localeCompare(b.text));
+  const n = ordered.length;
+  const picks = n <= SAMPLE_SIZE ? ordered.map((_, i) => i) : Array.from({ length: SAMPLE_SIZE }, (_, i) => Math.floor((i * n) / SAMPLE_SIZE));
+  return picks.map((i) => {
+    const p = ordered[i];
+    const next = ordered.slice(i + 1).find((q) => q.client === p.client && q.session === p.session);
+    return { client: p.client, text: p.text, next: next ? next.text : null };
+  });
 }
 
 const byCalls = (a, b) => b.calls - a.calls || (a.tool ?? a.shape).localeCompare(b.tool ?? b.shape);
@@ -297,10 +347,11 @@ export async function summarize({ claudeDir, codexDir, days = 30, prompts = fals
     format: FORMAT,
     generatedAt: new Date(now).toISOString(),
     days,
-    note: "Counts read from local session logs. Command shapes keep the name of a program found on the PATH (and a subcommand from a fixed list for well-known tools); a program given by path or a script file is counted as (script). Arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record.",
+    note: "Counts read from local session logs. Command shapes keep the name of a program found on the PATH (and a subcommand from a fixed list for well-known tools); a program given by path or a script file is counted as (script). Arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record. conversations counts each session once: turns (model answers), tokens (input, output and cache tokens added together), prompts (the user's requests) and promptChars (their length in characters); longest lists the largest by tokens.",
     sources: states.map((s) => ({ client: s.client, dir: s.dir, found: s.found, files: s.files, sessions: s.sessions.size, userPrompts: s.promptCount, linesRead: s.linesRead, linesSkipped: s.linesSkipped, first: s.first, last: s.last })),
     models: states.flatMap((s) => [...s.models].map(([model, m]) => ({ client: s.client, model, ...m }))),
     tools: states.flatMap((s) => [...s.tools].map(([tool, t]) => ({ client: s.client, tool, calls: t.calls, sessions: t.sessions.size, resultChars: t.resultChars })).sort(byCalls)),
+    conversations: conversationCounts(states),
     commands: states.flatMap((s) => [...s.commands].map(([shape, c]) => ({ client: s.client, shape, calls: c.calls, sessions: c.sessions.size, distinctLines: c.lines.size })).sort(byCalls)),
   };
   if (schema) {
@@ -310,6 +361,7 @@ export async function summarize({ claudeDir, codexDir, days = 30, prompts = fals
     const all = states.flatMap((s) => s.prompts).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     out.prompts = all.slice(0, PROMPT_LIMIT);
     out.promptsOmitted = Math.max(0, all.length - PROMPT_LIMIT);
+    out.promptSample = promptSample(out.prompts);
   }
   return out;
 }

@@ -26,7 +26,7 @@ The site never picks for you and uses no AI to retrieve or rank: same input, sam
 
 ## AI use review
 
-The skill `kickinpon-audit` guides an AI use review (also called a usage audit). Your own agent does the review; the skill guides it. It first takes an inventory from you: what you do, every AI tool and service in your workflow (paid and free) and how each is paid. It then breaks your recurring work into steps, marks the ones a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what you use and pay, what exists for each step, and where a small program would fit. A local script can add counts from Claude Code and Codex session logs as supporting evidence; the logs and the counts stay on your machine. The report states facts. Where your own figures allow, it may add an estimate of the share each suggested change would save, marked as an estimate with its calculation, and it says how to measure a change yourself. Kickinpon has no public price comparison yet. At the end the agent asks whether it may send Kickinpon the de-identified inventory and outcome; if you decline, nothing is sent. Ask your agent: "audit how I use AI".
+The skill `kickinpon-audit` guides an AI use review (also called a usage audit). Your own agent does the review; the skill guides it. It first takes an inventory from you: what you do, every AI tool and service in your workflow (paid and free) and how each is paid. It then breaks your recurring work into steps, marks the ones a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what you use and pay, what exists for each step, and where a small program would fit. A local script can add counts from Claude Code and Codex session logs as supporting evidence: tokens, tool calls, repeated commands, and how long each conversation ran. If you agree, your agent also reads a fixed sample of 20 of your requests and notes, for each, whether it states the goal, names the input, says what result is wanted, and was followed by a correction; that section of the report is marked as the agent's reading, not a measurement. The logs, the counts and your requests stay on your machine. The report states facts. Where your own figures allow, it may add an estimate of the share each suggested change would save, marked as an estimate with its calculation, and it says how to measure a change yourself. Kickinpon has no public price comparison yet. At the end the agent asks whether it may send Kickinpon the de-identified inventory and outcome; if you decline, nothing is sent. Ask your agent: "audit how I use AI".
 
 ## Example
 
@@ -86,7 +86,7 @@ The skill is the easiest start; agents can also reach Kickinpon directly:
 | Path | What |
 | --- | --- |
 | `skills/kickinpon/SKILL.md` | The skill: when to use Kickinpon, how to find by task, take a component, workflow, acceptance sheet or replacement note, and ask for help |
-| `skills/kickinpon-audit/` | The usage audit skill and its local script `scripts/usage-summary.mjs` |
+| `skills/kickinpon-audit/` | The AI use review skill and its local script `scripts/usage-summary.mjs` |
 | `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients) |
 | `tests/` | Checks: `npm test` (offline) and `npm run check:live` (against kickinpon.com, read-only) |
 

@@ -1,9 +1,9 @@
-// Offline checks A1-A6 for the usage audit skill (skills/kickinpon-audit). Run: npm test. No network.
+// Offline checks for the AI use review skill (skills/kickinpon-audit): A1-A10 (INC-40) and V1-V7 (INC-43). Run: npm test. No network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { mkdtempSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { exampleCalls, filesUnder, frontmatter, read, root } from "./lib/skill-files.mjs";
 import { FORMAT, commandShape, splitCommands, summarize } from "../skills/kickinpon-audit/scripts/usage-summary.mjs";
@@ -71,7 +71,8 @@ test("A3: no argument, path, secret or prompt text reaches the summary; prompts 
   const withPrompts = await summarize({ ...fixtures, prompts: true });
   assert.equal(withPrompts.prompts.length, 2);
   for (const p of withPrompts.prompts) assert.ok(p.text.length <= 300);
-  const rest = JSON.stringify({ ...withPrompts, prompts: [], sources: [] });
+  // INC-43: promptSample holds request text too, and only with --prompts.
+  const rest = JSON.stringify({ ...withPrompts, prompts: [], promptSample: [], sources: [] });
   for (const p of privateStrings) assert.ok(!rest.includes(p), `summary outside prompts contains ${p}`);
 });
 
@@ -100,7 +101,8 @@ test("A9: the report sent back is one need report with the user's consent, in th
   const block = /```json\n([\s\S]*?)```/.exec(step5);
   const example = JSON.parse(block[1]);
   assert.equal(example.format, "kickinpon-audit/1");
-  assert.deepEqual(Object.keys(example), ["format", "user", "tools", "steps", "evidence", "missing"]);
+  // INC-43: prompt_sample (optional, counts only) follows the fixed fields.
+  assert.deepEqual(Object.keys(example), ["format", "user", "tools", "steps", "evidence", "missing", "prompt_sample"]);
   for (const t of example.tools) assert.deepEqual(Object.keys(t), ["name", "role", "runs", "paid", "plan", "limits"]);
   for (const st of example.steps) {
     assert.deepEqual(Object.keys(st), ["step", "kind", "per_month", "outcome", "entries"]);
@@ -154,4 +156,98 @@ test("A6: the only call the audit skill shows is find_for_task over POST, with a
   const calls = exampleCalls(skill);
   assert.deepEqual(calls.map((c) => [c.op, c.method]), [["find_for_task", "POST"]]);
   assert.ok(read("README.md").includes("skills/kickinpon-audit/"), "README lists the audit skill");
+});
+
+// ───── INC-43: V1-V7 ─────
+
+// A generated log: 3 Claude Code conversations with 25 requests in all.
+function manyPrompts() {
+  const dir = mkdtempSync(join(tmpdir(), "kickinpon-audit-v-"));
+  const proj = join(dir, "claude", "-p");
+  mkdirSync(proj, { recursive: true });
+  mkdirSync(join(dir, "codex"));
+  const sizes = { c1: 15, c2: 9, c3: 1 };
+  let n = 0;
+  for (const [id, count] of Object.entries(sizes)) {
+    const lines = [];
+    for (let i = 0; i < count; i++) {
+      n++;
+      const ts = `2026-12-10T10:${String(n).padStart(2, "0")}:00Z`;
+      lines.push({ type: "user", sessionId: id, timestamp: ts, message: { role: "user", content: `request ${n} for ACME-SECRET ` + "x".repeat(n === 7 ? 400 : n) } });
+      lines.push({ type: "assistant", sessionId: id, timestamp: ts, message: { id: `${id}-${i}`, model: "claude-x", role: "assistant", content: [{ type: "text", text: "ok" }], usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } } });
+    }
+    writeFileSync(join(proj, id + ".jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  }
+  return { claudeDir: join(dir, "claude"), codexDir: join(dir, "codex"), days: 30, now: Date.parse("2026-12-15T00:00:00Z") };
+}
+
+test("V1: conversations holds fixed counts for the fixture logs, longest first by tokens, with no session id, path or content", async () => {
+  const s = await summarize(fixtures);
+  assert.deepEqual(s.conversations, {
+    count: 2,
+    turns: { median: 2, max: 2 },
+    tokens: { median: 1073, max: 1185 },
+    promptsPerConversation: { median: 1, max: 1 },
+    promptChars: { median: 51, max: 52 },
+    longest: [{ client: "claude-code", turns: 2, tokens: 1185, prompts: 1 }, { client: "codex", turns: 2, tokens: 960, prompts: 1 }],
+  });
+  const many = (await summarize(manyPrompts())).conversations;
+  assert.deepEqual([many.count, many.turns, many.tokens], [3, { median: 9, max: 15 }, { median: 1035, max: 1725 }]);
+  assert.deepEqual(many.longest.map((c) => c.tokens), [1725, 1035, 115]);
+  for (const c of many.longest) assert.deepEqual(Object.keys(c), ["client", "turns", "tokens", "prompts"]);
+  const text = JSON.stringify(s.conversations) + JSON.stringify(many);
+  for (const p of [...privateStrings, "s1", "rollout-a", "c1", "request"]) assert.ok(!text.includes(p), `conversations contains ${p}`);
+});
+
+test("V2: request counts are fixed; without --prompts there is no request text and no promptSample", async () => {
+  const s = await summarize(manyPrompts());
+  assert.deepEqual([s.conversations.promptsPerConversation, s.conversations.promptChars], [{ median: 9, max: 15 }, { median: 41, max: 426 }]);
+  assert.equal(s.prompts, undefined);
+  assert.equal(s.promptSample, undefined);
+  assert.ok(!JSON.stringify({ ...s, sources: [] }).includes("request "), "request text without --prompts");
+});
+
+test("V3: promptSample is at most 20 requests of at most 300 characters, the same on every run, and everything when there are fewer", async () => {
+  const dirs = manyPrompts();
+  const a = await summarize({ ...dirs, prompts: true });
+  const b = await summarize({ ...dirs, prompts: true });
+  assert.equal(a.promptSample.length, 20);
+  assert.deepEqual(a.promptSample, b.promptSample);
+  for (const p of a.promptSample) {
+    assert.deepEqual(Object.keys(p), ["client", "text", "next"]);
+    assert.ok(p.text.length <= 300 && (p.next === null || p.next.length <= 300));
+  }
+  assert.ok(a.promptSample[0].text.startsWith("request 1 ") && a.promptSample[0].next.startsWith("request 2 "));
+  // The last request of a conversation has no next one.
+  assert.equal(a.promptSample.find((p) => p.text.startsWith("request 25 "))?.next ?? null, null);
+  const few = await summarize({ ...fixtures, prompts: true });
+  assert.equal(few.promptSample.length, 2);
+});
+
+test("V4: the skill asks again before reading requests, lists the four questions, carries the fixed label and forbids grades, quotes and sending request text", () => {
+  const text = read(skill);
+  const part = text.slice(text.indexOf("**Reading a sample of requests"), text.indexOf("## Step 2"));
+  assert.ok(part.indexOf("ask the user again whether you may") < part.indexOf("run the script with `--prompts`"), "consent before reading");
+  for (const q of ["Does it state the goal?", "Does it name the input or the file to work on?", "Does it say what result is wanted?", "Is the next request a correction of this one?"]) assert.ok(part.includes(q), `lacks: ${q}`);
+  for (const phrase of ["Do not grade or order requests", "do not quote a request anywhere"]) assert.ok(part.includes(phrase), `lacks: ${phrase}`);
+  assert.ok(text.includes("\"Agent's reading of a sample of N prompts, not a measured fact.\""), "fixed label");
+  assert.match(text.slice(text.indexOf("## Step 5")), /The text of a request is never sent\./);
+});
+
+test("V5: the example sent back is valid JSON and prompt_sample holds numbers only", () => {
+  const text = read(skill);
+  const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(text.slice(text.indexOf("## Step 5")))[1]);
+  assert.deepEqual(Object.keys(example.prompt_sample), ["read", "goal_stated", "input_named", "result_stated", "followed_by_correction"]);
+  for (const v of Object.values(example.prompt_sample)) assert.equal(typeof v, "number");
+});
+
+test("V6: the skill compares the inventory with tool call counts, only for tools with local records", () => {
+  const text = read(skill);
+  assert.match(text, /\*\*Tools in the inventory against the counts\.\*\*[^\n]*List the paid tools with few or no calls in the period\. Do this only for tools with local records/);
+});
+
+test("V7: the summary format is kickinpon-usage-summary/2 and the public word is AI use review", () => {
+  assert.equal(FORMAT, "kickinpon-usage-summary/2");
+  assert.match(read(skill), /^# Kickinpon AI use review$/m);
+  assert.ok(read("README.md").includes("## AI use review"));
 });
