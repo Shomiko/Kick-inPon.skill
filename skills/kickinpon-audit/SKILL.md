@@ -73,7 +73,9 @@ Add `require` for hard limits of the user's environment (for example `"network":
 
 A text match is not a fit. `share` and `matched_on` say how the text matched, nothing more. List a match only if what its source describes does the step; otherwise the step has no match. One call per step; every call counts against the site's shared capacity. On `SITE_FULL`, stop searching and say so in the report.
 
-**Prices.** Kickinpon does not serve a comparison of public prices and plans yet. Say so in the report. Do not fill the gap from memory: prices change. If the user wants a price comparison now, read the vendors' own pricing pages and quote each price with its link and the date you read it.
+**Prices.** For each tool, plan and model in the inventory, and for each alternative you intend to name, call `find_prices` (read-only, no key) with its name as `q`; `kind` narrows the answer to subscription plans or pay-per-use API prices, `group` lists one group of products, and `describe` is the source of truth for parameters. The answer holds price records exactly as they were recorded: for a subscription, the plans with what each includes and limits; for an API, the price per unit as each public price table lists it. Two tables may list the same model; keep both. Quote every price with the date on its record and its source link, and tell the user that a price holds only for that date: open the link before they rely on it. When there is no record for a name, say so in the report. Do not fill the gap from memory: prices change. If the user wants that price now, read the vendor's own pricing page and quote the price with its link and the date you read it.
+
+Kickinpon serves the records, in a fixed order. It does not serve a comparison of public prices and plans yet: you put the records next to what the user actually pays and uses, and the user draws the conclusion.
 
 ## Step 3: Write the suggestions
 
@@ -94,7 +96,7 @@ Write `kickinpon-audit-report.md` on the user's machine, in the user's language:
 3. **Requests, from a sample** (only if the sample was read): how many requests were read and, for each of the four questions, how many were yes. Open the section with this label, in the user's language: "Agent's reading of a sample of N prompts, not a measured fact." with N replaced by the number read. No grades, no quotes.
 4. **Recurring tasks and steps**, each step marked deterministic or judgement.
 5. **Suggestions**, as in Step 3.
-6. **Prices**: that Kickinpon has no price comparison yet, plus any dated, linked prices you read yourself.
+6. **Prices**: the records `find_prices` returned for the inventory, each price with its date and source link; the names with no record; any dated, linked prices you read yourself.
 7. **Estimated savings** (optional): one row per part of the user's current use that a suggestion replaces: the part, its share of current use, what replaces it, the estimated saving as a share (and as money where the part is paid per use), then **Basis:** the calculation and where each figure came from. Close the section with the label from the rules above. Leave a part out if it has no basis.
 8. **How to measure a change**: compare the same thing before and after, over periods of the same length: the bill or plan usage the user sees, or the script's `models`, `tools` and `commands`. An estimate is not a measurement; this comparison gives the user the real figure.
 9. **What was sent**: the exact sentences sent to Kickinpon, and the Step 5 report if it was sent.
