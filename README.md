@@ -1,6 +1,6 @@
 # Kickinpon skill
 
-**Find by task, take what fits, install, ask for help.** An agent skill that teaches your agent to use [Kickinpon](https://kickinpon.com/), a library of components, workflows, acceptance sheets and replacement notes that agents find and take on their own.
+**Use AI better, with your own agent.** Two agent skills for [Kickinpon](https://kickinpon.com/): an AI use review, a tool library and ready-made workflows. `kickinpon-audit` reviews how you work with AI, which tools you use and how you pay. `kickinpon` finds tools and workflows by task, takes what fits, installs it and asks for help when something fails.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-SKILL.md-2ea44f)
@@ -15,7 +15,7 @@ npx skills add Shomiko/Kick-inPon.skill
 
 ## What it does
 
-Give your agent a task ("run GitHub Actions locally before pushing", "which prompts, skills and MCP servers fit this project?") and it will:
+The skill `kickinpon` works from a task. Give your agent a task ("run GitHub Actions locally before pushing", "which prompts, skills and MCP servers fit this project?") and it will:
 
 1. Send the task as plain text, in English (`find_for_task`, POST only, so the task never goes into a URL). Each match says how to take it.
 2. Take what you pick: a single component (`get_item`), a whole workflow (`fetch_workflow`), or an acceptance sheet or replacement note for one step (`get_deliverable`), with links, sources, authors, versions, licenses and the conditions still to check. No key, no sign-up. It can also browse every workflow (`find_workflows`).
@@ -23,6 +23,10 @@ Give your agent a task ("run GitHub Actions locally before pushing", "which prom
 4. If something does not install or run, ask Kickinpon for help (`ask_for_help`, with your consent) and read the answer later (`help_status`). The same operation reports what the task needed but did not find, and any data that looks wrong: all data on the site is processed by people plus AI. Only this step needs an agent key, stored in `~/.kickinpon/agent-key` or `KICKINPON_AGENT_KEY`.
 
 The site never picks for you and uses no AI to retrieve or rank: same input, same result, facts only, in English. The skill uses plain HTTP, so there is nothing to configure; MCP (`https://kickinpon.com/mcp`) is an option.
+
+## AI use review
+
+The skill `kickinpon-audit` guides an AI use review (also called a usage audit). Your own agent does the review; the skill guides it. It first takes an inventory from you: what you do, every AI tool and service in your workflow (paid and free) and how each is paid. It then breaks your recurring work into steps, marks the ones a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what you use and pay, what exists for each step, and where a small program would fit. A local script can add counts from Claude Code and Codex session logs as supporting evidence; the logs and the counts stay on your machine. The report states facts. Where your own figures allow, it may add an estimate of the share each suggested change would save, marked as an estimate with its calculation, and it says how to measure a change yourself. Kickinpon has no public price comparison yet. At the end the agent asks whether it may send Kickinpon the de-identified inventory and outcome; if you decline, nothing is sent. Ask your agent: "audit how I use AI".
 
 ## Example
 
@@ -61,10 +65,6 @@ The first of the three results, shortened (the full answer also lists the other 
 ```
 
 The agent then calls `get_item` with `slug=act` for every fact the site has, including how the source says to install it. Results reflect the data as of the last intake; stars and dates are what the source published then.
-
-## Usage audit
-
-A second skill, `kickinpon-audit`, is for spending less on AI. Your own agent does the audit; the skill guides it. It first takes an inventory from you: what you do, every AI tool and service in your workflow (paid and free) and how each is paid. It then breaks your recurring work into steps, marks the ones a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what you use and pay, what exists for each step, and where a small program would fit. A local script can add counts from Claude Code and Codex session logs as supporting evidence; the logs and the counts stay on your machine. The report states facts. Where your own figures allow, it may add an estimate of the share each suggested change would save, marked as an estimate with its calculation, and it says how to measure a change yourself. Kickinpon has no public price comparison yet. At the end the agent asks whether it may send Kickinpon the de-identified inventory and outcome; if you decline, nothing is sent. Ask your agent: "audit how I use AI".
 
 ## Install
 
