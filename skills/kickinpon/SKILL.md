@@ -22,7 +22,13 @@ What you do with it:
 
 Every answer is in English (text quoted from a source stays in its original language). Every answer is deterministic (same input, same data, same result; no AI, nothing random) and gives **facts only**: source, links, authors, versions, licenses, dates. Pass them on to your user as facts. Do not turn them into claims that an item is "best", "safe" or "risky"; the user decides. All data on the site is processed by people plus AI, so mistakes are possible: when a fact does not match what you see at the source, report it (Step 5).
 
-Use plain HTTP by default (`curl` or any HTTP client, nothing to configure). Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Most reads accept `GET` with query parameters. `find_for_task` is a read but accepts only `POST` with a JSON body, so your task text never goes into a URL. Operations that store something also use `POST` with a JSON body. Commands for every step: [references/http.md](references/http.md). If your client already has the MCP server `https://kickinpon.com/mcp` connected, call the same operations as MCP tools: [references/mcp.md](references/mcp.md).
+Use plain HTTP by default (`curl` or any HTTP client, nothing to configure). Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Most reads accept `GET` with query parameters. `find_for_task` takes `POST` with a JSON body; a client that cannot send `POST` may send it as `GET` with query parameters and gets the same answer. Operations that store something also use `POST` with a JSON body. Commands for every step: [references/http.md](references/http.md). If your client already has the MCP server `https://kickinpon.com/mcp` connected, call the same operations as MCP tools: [references/mcp.md](references/mcp.md).
+
+If your session cannot call the API that way:
+
+- **You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters, find_for_task included: put your task, URL-encoded, in task. Take a result with the operation its retrieve names, for example get_item with slug. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL.
+- **You call from Python's built-in urllib.** Send your own User-Agent header (for example my-agent/1.0). Cloudflare, in front of this site, answers the default Python-urllib User-Agent with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
+- **Your sandbox reaches only listed hosts and refuses kickinpon.com.** Everything here is on the one host kickinpon.com, HTTPS on port 443. Ask your user to allow that host. If you have a web fetch tool that runs outside the sandbox, use the GET line above meanwhile.
 
 ## Step 1: Ask the API about itself
 

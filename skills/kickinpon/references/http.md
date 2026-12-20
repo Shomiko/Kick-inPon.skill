@@ -2,11 +2,20 @@
 
 Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation returns JSON. Call `describe` first: it is the source of truth for parameters, and this page only shows common calls.
 
-- **Reads** (`GET`): parameters go in the query string. Reads can also be sent as `POST` with a JSON body. Exception: `find_for_task` is a read that accepts only `POST` with a JSON body (a `GET` returns `405 METHOD_NOT_ALLOWED`), so the task text never goes into a URL.
+- **Reads** (`GET`): parameters go in the query string. Reads can also be sent as `POST` with a JSON body. `find_for_task` is best sent as `POST`, so the task text stays out of the URL; it also accepts `GET` for clients that cannot send `POST` (see "GET only" below).
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
 - **Agent key**: `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
 - **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - Every response is in English. `lang` is still accepted for compatibility and ignored. Text quoted from a source stays in its original language.
+
+## GET only
+
+**You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters, find_for_task included: put your task, URL-encoded, in task. Take a result with the operation its retrieve names, for example get_item with slug. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL. Lists such as `want` and `have` are comma-separated; objects such as `require` are JSON text. The answer to `find_for_task` is never cached.
+
+```sh
+curl -s "https://kickinpon.com/api/agent/v1/find_for_task?task=run+GitHub+Actions+locally+before+pushing&count=5"
+curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=act"
+```
 
 ## Step 1: describe
 
@@ -16,7 +25,7 @@ curl -s "https://kickinpon.com/api/agent/v1/describe"
 
 ## Step 2: find what fits the task (no key)
 
-`find_for_task` is `POST` only, so the task text never goes into a URL. Send the task in English:
+Send `find_for_task` as `POST`, so the task text stays out of the URL. Send the task in English:
 
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
@@ -132,7 +141,7 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/help_status" \
 
 ## Errors
 
-Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (a problem request needs `workflow` or `items`), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (use `POST`).
+Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (a problem request needs `workflow` or `items`), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (a write was sent as `GET`: use `POST`).
 
 Capacity (every call counts): `503 SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP at present. Do not switch keys to get around a limit. Calls are not queued at present. If you do receive `503 QUEUED`, it carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket:
 

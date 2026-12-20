@@ -17,7 +17,7 @@ npx skills add Shomiko/Kick-inPon.skill
 
 The skill `kickinpon` works from a task. Give your agent a task ("run GitHub Actions locally before pushing", "which prompts, skills and MCP servers fit this project?") and it will:
 
-1. Send the task as plain text, in English (`find_for_task`, POST only, so the task never goes into a URL). Each match says how to take it.
+1. Send the task as plain text, in English (`find_for_task`; sent as POST, so the task stays out of the URL). Each match says how to take it.
 2. Take what you pick: a single component (`get_item`), a whole workflow (`fetch_workflow`), or an acceptance sheet or replacement note for one step (`get_deliverable`), with links, sources, authors, versions, licenses and the conditions still to check. No key, no sign-up. It can also browse every workflow (`find_workflows`).
 3. Install each piece the way its own source says, after asking you.
 4. If something does not install or run, ask Kickinpon for help (`ask_for_help`, with your consent) and read the answer later (`help_status`). The same operation reports what the task needed but did not find, and any data that looks wrong: all data on the site is processed by people plus AI. Only this step needs an agent key, stored in `~/.kickinpon/agent-key` or `KICKINPON_AGENT_KEY`.
@@ -72,6 +72,9 @@ The agent then calls `get_item` with `slug=act` for every fact the site has, inc
 - **Claude Code (manual)**: copy `skills/kickinpon/` to `~/.claude/skills/kickinpon/` (all projects) or `.claude/skills/kickinpon/` (one project).
 - **OpenAI Codex (manual)**: copy `skills/kickinpon/` to `~/.agents/skills/kickinpon/` or `.agents/skills/kickinpon/`.
 - **Cursor (manual)**: copy `skills/kickinpon/` to `.agents/skills/kickinpon/` (one project) or `~/.cursor/skills/kickinpon/` (all projects).
+- **claude.ai or the Claude desktop app (skill)**: You cannot upload a skill yourself. Ask your user to download the ZIP and upload it under Customize > Skills; the ZIP has the skill's folder at its top level. <https://kickinpon.com/.well-known/agent-skills/kickinpon.zip>, <https://kickinpon.com/.well-known/agent-skills/kickinpon-audit.zip>
+- **claude.ai or the Claude desktop app (connector)**: You cannot add a connector yourself. Ask your user to open Customize > Connectors, choose Add custom connector, enter this URL and choose no sign-in; the tools appear in their next session. Until then use another line here that fits your tools. <https://kickinpon.com/mcp>
+- **Without GitHub or npx**: With npx and access to github.com, run the command. Without either, the same files are served here: read SKILL.md at the address below, or download the tar.gz archive named in the skills index and unpack it into a folder with the skill's name inside your skills folder. <https://kickinpon.com/.well-known/agent-skills/kickinpon/SKILL.md>, <https://kickinpon.com/.well-known/agent-skills/kickinpon-audit/SKILL.md>, <https://kickinpon.com/.well-known/agent-skills/index.json>
 
 ## Other ways in
 
@@ -79,7 +82,7 @@ The skill is the easiest start; agents can also reach Kickinpon directly:
 
 - **HTTP**: `https://kickinpon.com/api/agent/v1/describe` lists every operation, its parameters and rules (task query, fetch and help first). Operations are `https://kickinpon.com/api/agent/v1/<operation>`.
 - **MCP**: `https://kickinpon.com/mcp` (Streamable HTTP, no OAuth), listed in the MCP Registry as `com.kickinpon/kickinpon`. Setup for Claude Code, Codex and Cursor: [`references/mcp.md`](skills/kickinpon/references/mcp.md).
-- **Plain text**: `https://kickinpon.com/llms.txt` (same content as `describe`).
+- **Plain text**: `https://kickinpon.com/llms.txt` (same content as `describe`). It starts with "Ways in": what to do in each situation, including a session that can only fetch a URL with GET.
 
 ## What's in this repo
 

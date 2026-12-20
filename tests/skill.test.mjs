@@ -99,7 +99,8 @@ test("S2: every example passes all required parameters and uses the right method
       // agent_key and ticket (queue) are accepted by every operation
       assert.ok(spec.params.some((p) => p.name === name) || name === "agent_key" || name === "ticket", `${call.file}: ${call.op} example passes unknown parameter ${name}`);
     }
-    if (call.method === "GET") assert.equal(spec.http.method, "GET", `${call.file}: ${call.op} changes data and needs POST`);
+    // INC-47: a GET example must be a read; find_for_task is a read that describe shows as POST and that also accepts GET
+    if (call.method === "GET") assert.equal(spec.changes_data, false, `${call.file}: ${call.op} changes data and needs POST`);
     if (call.method === "GET") assert.ok(!spec.needs_agent_key, `${call.file}: ${call.op} needs a key; show it as POST so check:live stays keyless`);
   }
 });
@@ -197,16 +198,36 @@ test("positioning: the description names components and workflows, find_for_task
   assert.ok(!/workflow library/i.test(description), "the description still calls Kickinpon a workflow library");
 });
 
-test("find_for_task is POST only: the skill says so, and no GET example uses it", () => {
+// Kick-inPon INC-47 (PO 2026-12-20): find_for_task takes POST, and GET for clients that cannot POST.
+test("find_for_task: POST first, GET for clients that cannot POST", () => {
   const skill = read(mainSkill);
-  assert.match(skill, /`find_for_task` is a read but accepts only `POST`/);
+  assert.match(skill, /`find_for_task` takes `POST` with a JSON body; a client that cannot send `POST` may send it as `GET`/);
   const http = read("skills/kickinpon/references/http.md");
-  assert.match(http, /`find_for_task` is a read that accepts only `POST`/);
+  assert.match(http, /`find_for_task` is best sent as `POST`, so the task text stays out of the URL/);
   const calls = [...exampleCalls("skills/kickinpon/references/http.md"), ...exampleCalls("skills/kickinpon/references/mcp.md")];
   const task = calls.filter((c) => c.op === "find_for_task");
-  assert.ok(task.length >= 2, "find_for_task examples in http.md and mcp.md");
-  for (const c of task) assert.notEqual(c.method, "GET", `${c.file}: find_for_task over GET`);
+  assert.ok(task.filter((c) => c.method === "POST").length >= 2, "POST examples of find_for_task in http.md");
+  assert.equal(task.filter((c) => c.method === "GET").length, 1, "one GET example of find_for_task, in the GET only section");
+  assert.ok(http.indexOf("## GET only") >= 0 && http.indexOf("## GET only") < http.indexOf("find_for_task?task="));
   assert.equal(describeSnapshot.operations.find((o) => o.name === "find_for_task")?.http.method, "POST");
+});
+
+// Kick-inPon INC-47 E10: the "Ways in" sentences in the skills and the README are describe.start's, word for word.
+test("E10 Ways in: the skills and the README carry describe.start's sentences verbatim", () => {
+  const ways = Object.fromEntries(describeSnapshot.start.ways.map((w) => [w.code, w]));
+  assert.deepEqual(Object.keys(ways), ["mcp_client", "claude_ai_connector", "http_post", "get_only", "skills_without_github", "claude_ai_skill_upload", "python_urllib", "host_allowlist"]);
+  for (const file of [mainSkill, "skills/kickinpon-audit/SKILL.md"]) {
+    for (const code of ["get_only", "python_urllib", "host_allowlist"]) {
+      assert.ok(read(file).includes(`- **${ways[code].when}** ${ways[code].do}`), `${file}: ${code}`);
+    }
+  }
+  assert.ok(read("skills/kickinpon/references/http.md").includes(`**${ways.get_only.when}** ${ways.get_only.do}`), "http.md: get_only");
+  const readme = read("README.md");
+  const install = readme.slice(readme.indexOf("## Install"), readme.indexOf("## Other ways in"));
+  for (const code of ["claude_ai_skill_upload", "claude_ai_connector", "skills_without_github"]) {
+    assert.ok(install.includes(ways[code].do), `README Install: ${code}`);
+    for (const url of [ways[code].url, ...ways[code].more_urls]) assert.ok(install.includes(`<${url}>`), `README Install: ${url}`);
+  }
 });
 
 test("taking follows retrieve: get_item for a component, fetch_workflow for a workflow, get_deliverable for acceptance and replacement, with examples", () => {

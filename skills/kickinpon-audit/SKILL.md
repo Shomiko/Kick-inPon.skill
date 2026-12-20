@@ -69,6 +69,12 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
   -d '{"task":"Extract tables from PDF invoices into CSV","want":["component","workflow"],"count":5}'
 ```
 
+If your session cannot send that request:
+
+- **You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters, find_for_task included: put your task, URL-encoded, in task. Take a result with the operation its retrieve names, for example get_item with slug. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL.
+- **You call from Python's built-in urllib.** Send your own User-Agent header (for example my-agent/1.0). Cloudflare, in front of this site, answers the default Python-urllib User-Agent with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
+- **Your sandbox reaches only listed hosts and refuses kickinpon.com.** Everything here is on the one host kickinpon.com, HTTPS on port 443. Ask your user to allow that host. If you have a web fetch tool that runs outside the sandbox, use the GET line above meanwhile.
+
 Add `require` for hard limits of the user's environment (for example `"network": "offline"`). For each match you intend to list, call the operation in its `retrieve` (`get_item` for a component, `fetch_workflow` for a workflow) and keep the facts: name, kind, source link, license, install method, whether it needs a secret, whether the source lists a paid plan, what is still unknown, and the `evidence` counts. `describe` is the source of truth for parameters.
 
 A text match is not a fit. `share` and `matched_on` say how the text matched, nothing more. List a match only if what its source describes does the step; otherwise the step has no match. One call per step; every call counts against the site's shared capacity. On `SITE_FULL`, stop searching and say so in the report.
