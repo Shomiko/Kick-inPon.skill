@@ -52,6 +52,7 @@ const responseWords = [
   "evidence_status", "passed_runs", "independent_repeats",
   "terms_matched", "terms_used",
   "type_basis", "import_rule",
+  "free_with_paid_parts", "third_party_costs", "in_card",
 ];
 function knownWords() {
   const known = new Set([...allOps, ...responseWords]);
