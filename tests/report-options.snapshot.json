@@ -349,6 +349,206 @@
     {
       "slug": "gemini-cli",
       "name": "Gemini CLI"
+    },
+    {
+      "slug": "gh-arcangel0-mitsu",
+      "name": "ARCANGEL0/Mitsu"
+    },
+    {
+      "slug": "gh-assafelovic-gpt-researcher",
+      "name": "assafelovic/gpt-researcher"
+    },
+    {
+      "slug": "gh-atomicbot-ai-atomic-agent",
+      "name": "AtomicBot-ai/atomic-agent"
+    },
+    {
+      "slug": "gh-austin1serb-anthropic-leaked-source-code",
+      "name": "Austin1serb/Anthropic-Leaked-Source-Code"
+    },
+    {
+      "slug": "gh-awlevin-typesafe-computer-use",
+      "name": "awlevin/typesafe-computer-use"
+    },
+    {
+      "slug": "gh-browser-use-terminal",
+      "name": "browser-use/terminal"
+    },
+    {
+      "slug": "gh-bubbuild-bub",
+      "name": "bubbuild/bub"
+    },
+    {
+      "slug": "gh-computeruseagent-autocua",
+      "name": "ComputerUseAgent/AutoCua"
+    },
+    {
+      "slug": "gh-countbot-ai-countbot",
+      "name": "countbot-ai/CountBot"
+    },
+    {
+      "slug": "gh-cuga-project-cuga-agent",
+      "name": "cuga-project/cuga-agent"
+    },
+    {
+      "slug": "gh-decade-qiu-cookhero",
+      "name": "Decade-qiu/CookHero"
+    },
+    {
+      "slug": "gh-deedy-mac-computer-use",
+      "name": "deedy/mac_computer_use"
+    },
+    {
+      "slug": "gh-dosco-deeporg",
+      "name": "dosco/deeporg"
+    },
+    {
+      "slug": "gh-dpro-at-tel-agent",
+      "name": "Dpro-at/Tel-Agent"
+    },
+    {
+      "slug": "gh-e2b-dev-open-computer-use",
+      "name": "e2b-dev/open-computer-use"
+    },
+    {
+      "slug": "gh-echovic-risso",
+      "name": "echoVic/risso"
+    },
+    {
+      "slug": "gh-evalstate-fast-agent",
+      "name": "evalstate/fast-agent"
+    },
+    {
+      "slug": "gh-handrew-browserpilot",
+      "name": "handrew/browserpilot"
+    },
+    {
+      "slug": "gh-inclusionai-ui-venus",
+      "name": "inclusionAI/UI-Venus"
+    },
+    {
+      "slug": "gh-instavm-coderunner",
+      "name": "instavm/coderunner"
+    },
+    {
+      "slug": "gh-jmerelnyc-photo-agents",
+      "name": "jmerelnyc/Photo-agents"
+    },
+    {
+      "slug": "gh-jonigl-mcp-client-for-ollama",
+      "name": "jonigl/mcp-client-for-ollama"
+    },
+    {
+      "slug": "gh-kevinluosl-deepbot",
+      "name": "kevinluosl/deepbot"
+    },
+    {
+      "slug": "gh-lsdefine-genericagent",
+      "name": "lsdefine/GenericAgent"
+    },
+    {
+      "slug": "gh-mainplane-ai-mainplane",
+      "name": "mainplane-ai/mainplane"
+    },
+    {
+      "slug": "gh-marker-inc-korea-autorag",
+      "name": "Marker-Inc-Korea/AutoRAG"
+    },
+    {
+      "slug": "gh-microsoft-fara",
+      "name": "microsoft/fara"
+    },
+    {
+      "slug": "gh-n8n-io-nod",
+      "name": "n8n-io/nod"
+    },
+    {
+      "slug": "gh-nanmicoder-cc-haha",
+      "name": "NanmiCoder/cc-haha"
+    },
+    {
+      "slug": "gh-nano-muse-nanomuse",
+      "name": "nano-muse/nanoMuse"
+    },
+    {
+      "slug": "gh-nanocoai-nanoclaw",
+      "name": "nanocoai/nanoclaw"
+    },
+    {
+      "slug": "gh-netease-youdao-lobsterai",
+      "name": "netease-youdao/LobsterAI"
+    },
+    {
+      "slug": "gh-nexu-io-opengame",
+      "name": "nexu-io/opengame"
+    },
+    {
+      "slug": "gh-onehumanbeing-esp32-iphone-agent",
+      "name": "onehumanbeing/esp32-iphone-agent"
+    },
+    {
+      "slug": "gh-openosint-openosint",
+      "name": "OpenOSINT/OpenOSINT"
+    },
+    {
+      "slug": "gh-oss-invisible-playwright-mcp",
+      "name": "oss-invisible/playwright_mcp"
+    },
+    {
+      "slug": "gh-outcrawlai-scout",
+      "name": "outcrawlai/scout"
+    },
+    {
+      "slug": "gh-pardnchiu-agenvoy",
+      "name": "pardnchiu/Agenvoy"
+    },
+    {
+      "slug": "gh-razzant-ouroboros",
+      "name": "razzant/ouroboros"
+    },
+    {
+      "slug": "gh-sarvarbekabdupattoyev-dictator-win",
+      "name": "sarvarbekabdupattoyev/dictator-win"
+    },
+    {
+      "slug": "gh-simular-ai-agent-s",
+      "name": "simular-ai/Agent-S"
+    },
+    {
+      "slug": "gh-skalesapp-skales",
+      "name": "skalesapp/skales"
+    },
+    {
+      "slug": "gh-sosoj92-jarvis-assistant-vocal",
+      "name": "sosoj92/jarvis-assistant-vocal"
+    },
+    {
+      "slug": "gh-suitedaces-computer-agent",
+      "name": "suitedaces/computer-agent"
+    },
+    {
+      "slug": "gh-taracodlabs-aiden",
+      "name": "taracodlabs/aiden"
+    },
+    {
+      "slug": "gh-tongyi-mai-mai-ui",
+      "name": "Tongyi-MAI/MAI-UI"
+    },
+    {
+      "slug": "gh-turixai-turix-cua",
+      "name": "TurixAI/TuriX-CUA"
+    },
+    {
+      "slug": "gh-uclanlp-openvlharness",
+      "name": "uclanlp/OpenVLHarness"
+    },
+    {
+      "slug": "gh-weworker-weworker",
+      "name": "WeWorker/WeWorker"
+    },
+    {
+      "slug": "gh-zai-org-cogagent",
+      "name": "zai-org/CogAgent"
     }
   ],
   "limits": {
