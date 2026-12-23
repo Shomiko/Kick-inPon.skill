@@ -65,7 +65,7 @@ Kickinpon writes no install steps of its own. For a single component, install th
 - If the source gives install information (`install` in a workflow, or Registry packages and remotes for a component), use it as the source gives it.
 - Otherwise follow the item's link (its own README or docs).
 
-Ask the user before installing anything that changes their machine or project, as you would for any install. Check `conditions` first: when an item needs a secret or its source lists a paid plan, tell the user before you start; when the paid value is unknown (most API services), say that it is not verified and check the source.
+Ask the user before installing anything that changes their machine or project, as you would for any install. Check `conditions` first: when an item needs a secret, tell the user before you start. `conditions.paid.kind` is the fixed option on the item's card, picked from the source's own words: `free`, `paid`, `free_with_paid_parts` (a free way to use it plus paid plans, features or quotas) or `third_party_costs` (the item charges nothing, but using it needs another provider's paid service); `listed` is `false` only for `free` and `true` only for `paid`. For any option other than `free`, tell the user what the card states about cost (`card.fields.constraints.paid`) before you start. When there is no value (`null`), the source did not state it or the card has no option yet: say that the cost is not stated, never that the item is free, and read `card.fields.constraints.paid` when `in_card` is `true`.
 
 ## Step 5: Ask for help when something does not work, and report needs and anomalies
 
