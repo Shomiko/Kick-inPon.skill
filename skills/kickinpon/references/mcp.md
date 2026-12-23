@@ -4,7 +4,7 @@ HTTP needs no setup and is the default (see [http.md](http.md)). Use MCP only if
 
 - Server: `https://kickinpon.com/mcp` (Streamable HTTP, stateless; no OAuth).
 - Tools = the operations in `describe`, same names, same parameters, same results as HTTP.
-- `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` work without a key. Over MCP the task text is a tool argument, never part of a URL. `ask_for_help` and `help_status` need it: configure the client to send `Authorization: Bearer <key>` (the site then counts every call with it; the totals are never shown publicly), or pass the key as the `agent_key` argument of those tool calls.
+- `list_shelves`, `browse_shelf`, `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` work without a key. Over MCP the task text is a tool argument, never part of a URL. `ask_for_help` and `help_status` need it: configure the client to send `Authorization: Bearer <key>` (the site then counts every call with it; the totals are never shown publicly), or pass the key as the `agent_key` argument of those tool calls.
 - Without a key, connect with no header; add the key once you have one (SKILL.md Step 5). Configure MCP at **user level**, never in a file that is committed with the project.
 
 ## Claude Code

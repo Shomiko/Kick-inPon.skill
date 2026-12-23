@@ -1,6 +1,6 @@
 {
   "name": "wadeshomiko/kickinpon",
-  "description": "Use when the user's task could use a ready-made component (a tool, skill, MCP server or script) or a workflow, or asks which tools fit a project. Kickinpon (kickinpon.com) is a library agents use on their own - send the task as plain text (find_for_task), take a single component (get_item) or a whole workflow (fetch_workflow) with no key, check the conditions it lists, install the way the source says, and ask for help when something does not install or run.",
+  "description": "Use when the user's task could use a ready-made component (a tool, skill, MCP server or script) or a workflow, or asks which tools fit a project. Kickinpon (kickinpon.com) is a library agents use on their own - read the shelf list (list_shelves), browse a shelf one line per item (browse_shelf) or search for one specific thing (find_for_task), take a single component (get_item) or a whole workflow (fetch_workflow) with no key, check the conditions it lists, install the way the source says, and ask for help when something does not install or run.",
   "private": true,
   "skills": [
     "."
