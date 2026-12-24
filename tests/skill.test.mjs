@@ -7,9 +7,9 @@ import { basename, dirname } from "node:path";
 import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, operationNames, read, root, skillFiles } from "./lib/skill-files.mjs";
 
 // What describe lists under mechanism.operations (Kick-inPon INC-34).
-const mechanismInDescribe = ["find_for_task", "find_workflows", "fetch_workflow", "get_item", "get_deliverable", "get_attempts", "register_agent", "ask_for_help", "help_status"];
+const mechanismInDescribe = ["list_shelves", "browse_shelf", "find_for_task", "find_workflows", "fetch_workflow", "get_item", "get_deliverable", "get_attempts", "register_agent", "ask_for_help", "help_status"];
 // What the skill must teach (S3).
-const mechanism = ["find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "ask_for_help", "help_status"];
+const mechanism = ["list_shelves", "browse_shelf", "find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "ask_for_help", "help_status"];
 const notTaught = ["save_chain", "record_install", "submit_report", "chain_changes"];
 const mainOps = operationNames();
 const allOps = allOperations().map((o) => o.name);
@@ -53,6 +53,7 @@ const responseWords = [
   "terms_matched", "terms_used",
   "type_basis", "import_rule",
   "free_with_paid_parts", "third_party_costs", "in_card",
+  "original_description", "without_purpose",
 ];
 function knownWords() {
   const known = new Set([...allOps, ...responseWords]);
@@ -112,7 +113,7 @@ test("S2: http.md has an example for describe, the mechanism operations and regi
 });
 
 // ───── S3 ─────
-test("S3: the skill teaches find_for_task, find_workflows, fetch_workflow, get_deliverable, ask_for_help, help_status", () => {
+test("S3: the skill teaches list_shelves, browse_shelf, find_for_task, find_workflows, fetch_workflow, get_deliverable, ask_for_help, help_status", () => {
   const skill = read(mainSkill);
   for (const op of mechanism) assert.ok(skill.includes(`\`${op}\``), `SKILL.md never names ${op}`);
 });
@@ -131,7 +132,7 @@ test("S3: no 'official' except the source name Official MCP Registry", () => {
   }
 });
 
-test("SKILL.md steps name the operations in order: describe, find by task, find, fetch, get deliverable, register, ask for help, help status", () => {
+test("SKILL.md steps name the operations in order: describe, shelf list, catalogue, find by task, find, fetch, get deliverable, register, ask for help, help status", () => {
   const full = read(mainSkill);
   const text = full.slice(full.indexOf("## Step 1"));
   const at = (op) => {
@@ -139,7 +140,7 @@ test("SKILL.md steps name the operations in order: describe, find by task, find,
     assert.ok(i >= 0, `SKILL.md never names ${op}`);
     return i;
   };
-  const order = ["describe", "find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "register_agent", "ask_for_help", "help_status"];
+  const order = ["describe", "list_shelves", "browse_shelf", "find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "register_agent", "ask_for_help", "help_status"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `SKILL.md must name ${order[i - 1]} before ${order[i]}`);
 });
 
@@ -195,7 +196,7 @@ const closedKinds = (describeSnapshot.deliveries?.kinds ?? []).filter((k) => !k.
 
 test("positioning: the description names components and workflows, find_for_task, get_item and fetch_workflow", () => {
   const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1] ?? "";
-  for (const word of ["component", "workflow", "find_for_task", "get_item", "fetch_workflow"]) assert.ok(description.includes(word), `description lacks ${word}`);
+  for (const word of ["component", "workflow", "list_shelves", "browse_shelf", "find_for_task", "get_item", "fetch_workflow"]) assert.ok(description.includes(word), `description lacks ${word}`);
   assert.ok(!/workflow library/i.test(description), "the description still calls Kickinpon a workflow library");
 });
 
@@ -229,6 +230,21 @@ test("E10 Ways in: the skills and the README carry describe.start's sentences ve
     assert.ok(install.includes(ways[code].do), `README Install: ${code}`);
     for (const url of [ways[code].url, ...ways[code].more_urls]) assert.ok(install.includes(`<${url}>`), `README Install: ${url}`);
   }
+});
+
+// Kick-inPon INC-49 L10 (PB-57): the first step teaches the shelf list and the catalogue; "How to walk the shelves" is describe.walk's, word for word.
+test("L10 shelves first: SKILL.md carries describe.walk verbatim, before find_for_task; http.md shows both operations as GET", () => {
+  const skill = read(mainSkill);
+  const step2 = skill.slice(skill.indexOf("## Step 2"), skill.indexOf("## Step 3"));
+  assert.ok(step2.includes(describeSnapshot.walk.title));
+  for (const line of describeSnapshot.walk.lines) assert.ok(step2.includes(`- ${line}\n`), `SKILL.md lacks the walk line: ${line.slice(0, 60)}`);
+  assert.ok(step2.indexOf("`list_shelves` (GET") < step2.indexOf("`browse_shelf` (GET") && step2.indexOf("`browse_shelf` (GET") < step2.indexOf("`find_for_task` (POST"));
+  assert.doesNotMatch(skill, /your task as plain text|send the task as plain text/i, "the old whole-task wording is gone");
+  const first = skill.slice(skill.indexOf("What you do with it:"), skill.indexOf("2. **Take**"));
+  assert.ok(first.includes("`list_shelves`") && first.includes("`browse_shelf`"), "the first thing to do names the shelf list and the catalogue");
+  const calls = exampleCalls("skills/kickinpon/references/http.md");
+  for (const op of ["list_shelves", "browse_shelf"]) assert.ok(calls.some((c) => c.op === op && c.method === "GET"), `http.md has a GET example for ${op}`);
+  assert.deepEqual(describeSnapshot.mechanism.operations.slice(0, 3), ["list_shelves", "browse_shelf", "find_for_task"]);
 });
 
 test("taking follows retrieve: get_item for a component, fetch_workflow for a workflow, get_deliverable for acceptance and replacement, with examples", () => {

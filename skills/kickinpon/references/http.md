@@ -4,16 +4,18 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 
 - **Reads** (`GET`): parameters go in the query string. Reads can also be sent as `POST` with a JSON body. `find_for_task` is best sent as `POST`, so the task text stays out of the URL; it also accepts `GET` for clients that cannot send `POST` (see "GET only" below).
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
-- **Agent key**: `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
+- **Agent key**: `list_shelves`, `browse_shelf`, `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
 - **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - Every response is in English. `lang` is still accepted for compatibility and ignored. Text quoted from a source stays in its original language.
 
 ## GET only
 
-**You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters, find_for_task included: put your task, URL-encoded, in task. Take a result with the operation its retrieve names, for example get_item with slug. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL. Lists such as `want` and `have` are comma-separated; objects such as `require` are JSON text. The answer to `find_for_task` is never cached.
+**You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters. Start with list_shelves, then browse_shelf with domain, purpose or type, and open an item with get_item and its slug. To search for one specific thing, use find_for_task with a short phrase, URL-encoded, in task. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL. Lists such as `want` and `have` are comma-separated; objects such as `require` are JSON text. The answer to `find_for_task` is never cached.
 
 ```sh
-curl -s "https://kickinpon.com/api/agent/v1/find_for_task?task=run+GitHub+Actions+locally+before+pushing&count=5"
+curl -s "https://kickinpon.com/api/agent/v1/list_shelves"
+curl -s "https://kickinpon.com/api/agent/v1/browse_shelf?domain=coding&type=mcp_server&count=5"
+curl -s "https://kickinpon.com/api/agent/v1/find_for_task?task=read+PDF&count=5"
 curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=act"
 ```
 
@@ -23,14 +25,30 @@ curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=act"
 curl -s "https://kickinpon.com/api/agent/v1/describe"
 ```
 
-## Step 2: find what fits the task (no key)
+## Step 2: find what fits (no key)
 
-Send `find_for_task` as `POST`, so the task text stays out of the URL. Send the task in English:
+The shelf list first: how many items each shelf holds.
+
+```sh
+curl -s "https://kickinpon.com/api/agent/v1/list_shelves"
+```
+
+Then the catalogue of one shelf, one line per item. Give `domain`, `purpose` and `type` in any combination, at least one; `show` adds facts to each line where the source states them:
+
+```sh
+curl -s "https://kickinpon.com/api/agent/v1/browse_shelf?domain=coding&type=mcp_server&count=5"
+curl -s "https://kickinpon.com/api/agent/v1/browse_shelf?domain=coding&purpose=testing&show=os,paid&count=5"
+curl -s "https://kickinpon.com/api/agent/v1/browse_shelf?type=skill&count=5&skip=5"
+```
+
+Open a line with `get_item` and its `slug` (Step 3). An empty shelf answers with `total` 0.
+
+To search for one specific thing, send `find_for_task` as `POST`, so the text stays out of the URL. Send a short phrase in English:
 
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
   -H "Content-Type: application/json" \
-  -d '{"task":"Run GitHub Actions workflows locally before pushing.","want":["component","workflow"],"require":{"network":"offline"},"count":5}'
+  -d '{"task":"read PDF","want":["component","workflow"],"require":{"network":"offline"},"count":5}'
 ```
 
 Each entry's `retrieve` says how to take it (Step 3). To browse every workflow instead:
