@@ -102,6 +102,13 @@ test("U6 sync: the copies equal the sample site; a second run changes nothing; -
   assert.match(second.stdout, /nothing to change/);
   assert.deepEqual(tree(repo), after);
   assert.equal(run(site, repo, "--check").status, 0);
+
+  // A new data.version alone is not a difference; a new count is.
+  const entries = (data) => put(site, ".well-known/kickinpon/entries.json", JSON.stringify({ format: "kickinpon-entries/1", blocks, snapshots: { ...snapshots, describe: { name: "kickinpon", data } } }));
+  entries({ version: "another-build", counts: { components: 1234 } });
+  assert.equal(run(site, repo, "--check").status, 0);
+  entries({ version: "another-build", counts: { components: 1235 } });
+  assert.equal(run(site, repo, "--check").status, 1);
 });
 
 test("U6 sync: a path outside the list, a wrong digest or an unknown block stops the run before any write", () => {

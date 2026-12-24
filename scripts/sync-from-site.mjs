@@ -90,6 +90,12 @@ function filesUnder(dir, prefix = "") {
   return out;
 }
 
+function withoutDataVersion(doc) {
+  if (doc === null || typeof doc !== "object" || doc.data === null || typeof doc.data !== "object") return doc;
+  const { version: _version, ...data } = doc.data;
+  return { ...doc, data };
+}
+
 /** Replace the marked blocks of a README with the blocks from entries.json. Unknown markers are an error. */
 export function fillReadme(text, blocks, file = "README") {
   let found = 0;
@@ -141,8 +147,10 @@ export async function planSync({ source = defaultSource, root, skills = false, s
       const next = entries.snapshots?.[key];
       if (next === undefined || next === null) throw new Error(`entries.json has no snapshots.${key}`);
       const abs = join(root, path);
-      const same = existsSync(abs) && isDeepStrictEqual(JSON.parse(readFileSync(abs, "utf8")), next);
-      // Same content keeps the file's bytes as they are, whatever its formatting.
+      const same = existsSync(abs) && isDeepStrictEqual(withoutDataVersion(JSON.parse(readFileSync(abs, "utf8"))), withoutDataVersion(next));
+      // Same content keeps the file's bytes as they are, whatever its formatting. data.version alone is not a
+      // difference (tests/live.mjs leaves it out too): it is an identifier of the build, and the counts beside it
+      // already change when the data does.
       writes.set(path, same ? readFileSync(abs) : Buffer.from(`${JSON.stringify(next)}\n`));
     }
   }
