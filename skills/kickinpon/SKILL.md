@@ -50,6 +50,7 @@ How to walk the shelves (these lines are `describe`'s own, word for word):
 - One component: narrow with what you already know (purpose and type, or domain and purpose), read the lines, and open only the cards that look right.
 - Nothing fits: pick again another way, or search. An empty shelf is reported as 0 items; the site does not widen your conditions for you.
 - Shelves are a first rough guide. An item can sit on several shelves, and an item with no purpose sits on no purpose shelf: find it by domain, by type or by search.
+- Some items have no card yet: their catalogue line is marked card: "none" and carries the source's own description (original_description) and no facts. get_item gives such an item's source link, the types, domains and purposes a model gave it from the fixed lists (type_basis catalogue), and no card; read the source link for how to install and use it.
 - Collections, single items that pack many skills or components with unrelated purposes, sit on one purpose shelf of their own (skill_bundle) and on no other purpose shelf.
 
 `list_shelves` (GET, no parameters needed) returns `total`, the count per domain, per type, and per purpose for the coding domain, plus `without_purpose`. The names and definitions of the purposes and types are in `describe`.

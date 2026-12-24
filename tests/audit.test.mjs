@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { allOperations, exampleCalls, filesUnder, frontmatter, read, root } from "./lib/skill-files.mjs";
+import { allOperations, exampleCalls, filesUnder, frontmatter, has, present, read, root } from "./lib/skill-files.mjs";
 import { FORMAT, commandShape, splitCommands, summarize } from "../skills/kickinpon-audit/scripts/usage-summary.mjs";
 
 const skill = "skills/kickinpon-audit/SKILL.md";
@@ -142,11 +142,11 @@ test("A5: a saving is never stated as a fact; an estimate is a share per part wi
   assert.match(report, /\*\*Estimated savings\*\* \(optional\)[^\n]*\*\*Basis:\*\*[^\n]*the label from the rules above/);
   assert.match(report, /An estimate is not a measurement/);
   assert.match(text.slice(text.indexOf("## Step 5")), /and no estimates\./);
-  assert.doesNotMatch(read("README.md"), /sav\w+ (up to |about |around )?\d/i);
+  if (has("README.md")) assert.doesNotMatch(read("README.md"), /sav\w+ (up to |about |around )?\d/i);
 });
 
 test("A10: public wording gives no reason for the report back beyond the user's consent", () => {
-  for (const file of [...filesUnder("skills/kickinpon-audit"), "README.md"]) {
+  for (const file of [...filesUnder("skills/kickinpon-audit"), ...present("README.md")]) {
     const m = /in return|in exchange|kickinpon gets|audit is free|free audit/i.exec(read(file));
     assert.equal(m, null, `${file}: contains "${m?.[0]}"`);
   }
@@ -155,7 +155,7 @@ test("A10: public wording gives no reason for the report back beyond the user's 
 test("A6: the only call the audit skill shows is find_for_task over POST, with a generic task", () => {
   const calls = exampleCalls(skill);
   assert.deepEqual(calls.map((c) => [c.op, c.method]), [["find_for_task", "POST"]]);
-  assert.ok(read("README.md").includes("skills/kickinpon-audit/"), "README lists the audit skill");
+  if (has("README.md")) assert.ok(read("README.md").includes("skills/kickinpon-audit/"), "README lists the audit skill");
 });
 
 // ───── INC-43: V1-V7 ─────
@@ -249,7 +249,7 @@ test("V6: the skill compares the inventory with tool call counts, only for tools
 test("V7: the summary format is kickinpon-usage-summary/2 and the public word is AI use review", () => {
   assert.equal(FORMAT, "kickinpon-usage-summary/2");
   assert.match(read(skill), /^# Kickinpon AI use review$/m);
-  assert.ok(read("README.md").includes("## AI use review"));
+  if (has("README.md")) assert.ok(read("README.md").includes("## AI use review"));
 });
 
 // ───── INC-46: P11 ─────

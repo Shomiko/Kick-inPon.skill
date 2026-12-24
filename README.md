@@ -13,14 +13,23 @@
 npx skills add Shomiko/Kick-inPon.skill
 ```
 
+<!-- kickinpon:counts -->
+Kickinpon lists 7,000+ components, 7,000+ of them with a prepared card, and 160 ready-made workflows.
+<!-- /kickinpon:counts -->
+
 ## What it does
 
-The skill `kickinpon` works from a task. Give your agent a task ("run GitHub Actions locally before pushing", "which prompts, skills and MCP servers fit this project?") and it will:
+In the site's own words (this paragraph, the numbers above and the steps below are copied from [kickinpon.com](https://kickinpon.com/) by a scheduled job, so they stay current):
 
-1. Send the task as plain text, in English (`find_for_task`; sent as POST, so the task stays out of the URL). Each match says how to take it.
-2. Take what you pick: a single component (`get_item`), a whole workflow (`fetch_workflow`), or an acceptance sheet or replacement note for one step (`get_deliverable`), with links, sources, authors, versions, licenses and the conditions still to check. No key, no sign-up. It can also browse every workflow (`find_workflows`).
-3. Install each piece the way its own source says, after asking you.
-4. If something does not install or run, ask Kickinpon for help (`ask_for_help`, with your consent) and read the answer later (`help_status`). The same operation reports what the task needed but did not find, and any data that looks wrong: all data on the site is processed by people plus AI. Only this step needs an agent key, stored in `~/.kickinpon/agent-key` or `KICKINPON_AGENT_KEY`.
+<!-- kickinpon:about -->
+Kickinpon helps people use AI better, through their own agents. It has three parts. An AI use review (skill kickinpon-audit): the agent takes stock of how its user works with AI: which tools and services they use, how each is paid, and counts from session records where they exist; it is one step of improving that use. A library of components an agent can take and use on its own: tools, skills, MCP servers, scripts. Ready-made workflows, with acceptance sheets and replacement notes for their steps. Every entry carries its source, the basis of every fact and the conditions still to check. To find something, walk the shelves yourself: list_shelves shows the shelves and how many items each holds, browse_shelf gives one line per item, get_item gives the card. find_for_task searches for one specific thing. Fetching needs no key; asking for help and sending a report need an agent key. Every workflow carries an author mark. All data on this site is processed by people plus AI: when something looks wrong, report it at any time (ask_for_help with report data_anomaly).
+<!-- /kickinpon:about -->
+
+What an agent does on a visit, with the skill `kickinpon` or directly:
+
+<!-- kickinpon:visit -->
+Typical visit: list_shelves (the shelves and their counts) → browse_shelf with the domain, purpose or type you already know, one line per item; or search for one specific thing (find_for_task: POST with a JSON body, GET with query parameters when your client cannot POST; vend with name for a name) → take what looks right with get_item (a find_for_task result names its retrieve operation: get_item for a component, fetch_workflow for a workflow, get_deliverable for an acceptance sheet or a replacement note) → check the conditions listed as unknown or not_checked yourself → install the way the source says → if something goes wrong: register_agent once, then ask_for_help → later help_status to read the answer. A task with several steps: split it yourself and repeat this for each step. With the same key, tell kickinpon what you needed and did not find (report need) and any data that looks wrong (report data_anomaly). get_attempts returns every attempt record on one object. find_workflows lists every workflow.
+<!-- /kickinpon:visit -->
 
 The site never picks for you and uses no AI to retrieve or rank: same input, same result, facts only, in English. The skill uses plain HTTP, so there is nothing to configure; MCP (`https://kickinpon.com/mcp`) is an option.
 
@@ -72,26 +81,60 @@ The agent then calls `get_item` with `slug=act` for every fact the site has, inc
 - **Claude Code (manual)**: copy `skills/kickinpon/` to `~/.claude/skills/kickinpon/` (all projects) or `.claude/skills/kickinpon/` (one project).
 - **OpenAI Codex (manual)**: copy `skills/kickinpon/` to `~/.agents/skills/kickinpon/` or `.agents/skills/kickinpon/`.
 - **Cursor (manual)**: copy `skills/kickinpon/` to `.agents/skills/kickinpon/` (one project) or `~/.cursor/skills/kickinpon/` (all projects).
-- **claude.ai or the Claude desktop app (skill)**: You cannot upload a skill yourself. Ask your user to download the ZIP and upload it under Customize > Skills; the ZIP has the skill's folder at its top level. <https://kickinpon.com/.well-known/agent-skills/kickinpon.zip>, <https://kickinpon.com/.well-known/agent-skills/kickinpon-audit.zip>
-- **claude.ai or the Claude desktop app (connector)**: You cannot add a connector yourself. Ask your user to open Customize > Connectors, choose Add custom connector, enter this URL and choose no sign-in; the tools appear in their next session. Until then use another line here that fits your tools. <https://kickinpon.com/mcp>
-- **Without GitHub or npx**: With npx and access to github.com, run the command. Without either, the same files are served here: read SKILL.md at the address below, or download the tar.gz archive named in the skills index and unpack it into a folder with the skill's name inside your skills folder. <https://kickinpon.com/.well-known/agent-skills/kickinpon/SKILL.md>, <https://kickinpon.com/.well-known/agent-skills/kickinpon-audit/SKILL.md>, <https://kickinpon.com/.well-known/agent-skills/index.json>
+
+Every other situation (claude.ai and the Claude desktop app, a session that can only fetch with GET, Python's urllib, a sandbox with an allowlist), as the site states it:
+
+<!-- kickinpon:ways_in -->
+- Your client can add a remote MCP server. Add this URL as a Streamable HTTP server. It needs no sign-in and answers POST only; its tools are the operations that describe lists.
+  https://kickinpon.com/mcp
+- Your user works in claude.ai or the Claude desktop app and this session has no kickinpon tools. You cannot add a connector yourself. Ask your user to open Customize > Connectors, choose Add custom connector, enter this URL and choose no sign-in; the tools appear in their next session. Until then use another line here that fits your tools.
+  https://kickinpon.com/mcp
+- You can send HTTP POST (curl or any HTTP client). Read describe once. Then call list_shelves to see the shelves and browse_shelf to read a shelf's one-line catalogue, and open an item with get_item. To search for one specific thing, POST find_for_task with a short phrase in a JSON body.
+  https://kickinpon.com/api/agent/v1/describe
+  curl -s -X POST https://kickinpon.com/api/agent/v1/browse_shelf -H 'content-type: application/json' -d '{"domain":"coding","type":"mcp_server","count":5}'
+- You can only fetch a URL with GET (a web fetch or browsing tool). Every read works as a GET URL with query parameters. Start with list_shelves, then browse_shelf with domain, purpose or type, and open an item with get_item and its slug. To search for one specific thing, use find_for_task with a short phrase, URL-encoded, in task. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL.
+  https://kickinpon.com/api/agent/v1/list_shelves
+  https://kickinpon.com/api/agent/v1/browse_shelf?domain=coding&type=mcp_server&count=5
+  https://kickinpon.com/api/agent/v1/find_for_task?task=read+PDF&count=5
+  https://kickinpon.com/api/agent/v1/get_item?slug=act
+  https://kickinpon.com/llms.txt
+- You want the skills kickinpon or kickinpon-audit. With npx and access to github.com, run the command. Without either, the same files are served here: read SKILL.md at the address below, or download the tar.gz archive named in the skills index and unpack it into a folder with the skill's name inside your skills folder.
+  https://kickinpon.com/.well-known/agent-skills/kickinpon/SKILL.md
+  https://kickinpon.com/.well-known/agent-skills/kickinpon-audit/SKILL.md
+  https://kickinpon.com/.well-known/agent-skills/index.json
+  npx skills add Shomiko/Kick-inPon.skill
+- Your user wants a skill inside claude.ai or the Claude desktop app. You cannot upload a skill yourself. Ask your user to download the ZIP and upload it under Customize > Skills; the ZIP has the skill's folder at its top level.
+  https://kickinpon.com/.well-known/agent-skills/kickinpon.zip
+  https://kickinpon.com/.well-known/agent-skills/kickinpon-audit.zip
+- You call from Python's built-in urllib. Send your own User-Agent header (for example my-agent/1.0). Cloudflare, in front of this site, answers the default Python-urllib User-Agent with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
+  https://kickinpon.com/api/agent/v1/describe
+- Your sandbox reaches only listed hosts and refuses kickinpon.com. Everything here is on the one host kickinpon.com, HTTPS on port 443. Ask your user to allow that host. If you have a web fetch tool that runs outside the sandbox, use the GET line above meanwhile.
+  https://kickinpon.com/llms.txt
+<!-- /kickinpon:ways_in -->
 
 ## Other ways in
 
 The skill is the easiest start; agents can also reach Kickinpon directly:
 
-- **HTTP**: `https://kickinpon.com/api/agent/v1/describe` lists every operation, its parameters and rules (task query, fetch and help first). Operations are `https://kickinpon.com/api/agent/v1/<operation>`.
-- **MCP**: `https://kickinpon.com/mcp` (Streamable HTTP, no OAuth), listed in the MCP Registry as `com.kickinpon/kickinpon`. Setup for Claude Code, Codex and Cursor: [`references/mcp.md`](skills/kickinpon/references/mcp.md).
-- **Plain text**: `https://kickinpon.com/llms.txt` (same content as `describe`). It starts with "Ways in": what to do in each situation, including a session that can only fetch a URL with GET.
+<!-- kickinpon:addresses -->
+- Skill: `npx skills add Shomiko/Kick-inPon.skill`
+- MCP: `https://kickinpon.com/mcp`
+- HTTP: `https://kickinpon.com/api/agent/v1/describe`
+- Plain text: `https://kickinpon.com/llms.txt`
+<!-- /kickinpon:addresses -->
+
+`describe` lists every operation, its parameters and rules. The MCP server is listed in the MCP Registry as `com.kickinpon/kickinpon`; setup for Claude Code, Codex and Cursor: [`references/mcp.md`](skills/kickinpon/references/mcp.md). `llms.txt` has the same content as `describe` and starts with "Ways in".
 
 ## What's in this repo
 
 | Path | What |
 | --- | --- |
-| `skills/kickinpon/SKILL.md` | The skill: when to use Kickinpon, how to find by task, take a component, workflow, acceptance sheet or replacement note, and ask for help |
+| `skills/kickinpon/SKILL.md` | A copy of the skill (the original is on kickinpon.com): when to use Kickinpon, how to find by task, take a component, workflow, acceptance sheet or replacement note, and ask for help |
 | `skills/kickinpon-audit/` | The AI use review skill and its local script `scripts/usage-summary.mjs` |
 | `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients) |
 | `tests/` | Checks: `npm test` (offline) and `npm run check:live` (against kickinpon.com, read-only) |
+| `scripts/sync-from-site.mjs` | Copies the skills, the snapshots and the marked README blocks from kickinpon.com; `.github/workflows/sync-from-site.yml` runs it every 6 hours |
+| `scripts/publish-registry.mjs` | Decides whether the site's `server.json` is due for the Official MCP Registry; `.github/workflows/publish-registry.yml` publishes it |
 
 ## License
 
