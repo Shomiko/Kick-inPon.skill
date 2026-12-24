@@ -1,0 +1,75 @@
+# Copies what kickinpon.com publishes about itself into the repository (Kick-inPon INC-52, PB-59): the skills, the
+# two snapshots in tests/ and the marked blocks of the README. Runs every 6 hours and on demand; commits to main only
+# when something changed. Reads public files with GET and uses no secret.
+#
+# The other public repositories call this workflow (workflow_call) with their own list of README files, so there is
+# one script: scripts/sync-from-site.mjs in this repository.
+name: sync-from-site
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      readmes:
+        description: "README files to fill, separated by spaces"
+        type: string
+        default: "README.md"
+      skills:
+        description: "Mirror skills/ and the snapshots (the skill repository only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-from-site
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      # Called from another repository: its inputs. Run here: this repository's own set.
+      READMES: ${{ inputs.readmes || 'README.md' }}
+      WITH_SKILLS: ${{ github.repository == 'Shomiko/Kick-inPon.skill' && 'true' || inputs.skills || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the sync script
+        uses: actions/checkout@v4
+        with:
+          repository: Shomiko/Kick-inPon.skill
+          ref: main
+          path: .kickinpon-sync
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Copy from kickinpon.com
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$WITH_SKILLS" = "true" ]; then args+=(--skills --snapshots); fi
+          for file in $READMES; do args+=(--readme "$file"); done
+          node .kickinpon-sync/scripts/sync-from-site.mjs "${args[@]}"
+          rm -rf .kickinpon-sync
+      - name: Offline checks on the copy (the skill repository)
+        if: env.WITH_SKILLS == 'true'
+        run: npm ci && npm test && npm run check
+      - name: Commit when something changed
+        run: |
+          set -euo pipefail
+          paths=()
+          for file in $READMES; do paths+=("$file"); done
+          if [ "$WITH_SKILLS" = "true" ]; then paths+=(skills tests/describe.snapshot.json tests/report-options.snapshot.json); fi
+          git add -A -- "${paths[@]}"
+          if git diff --cached --quiet; then echo "in step with the site: nothing to commit"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync from kickinpon.com"
+          # Another job of the repository may have pushed meanwhile (kickinDATA harvests on the same hours).
+          for i in 1 2 3 4; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 10)); done
+          exit 1

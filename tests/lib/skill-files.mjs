@@ -1,5 +1,5 @@
 // Shared helpers for the checks: read the skill files, parse frontmatter, pull operation calls out of examples.
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,6 +24,15 @@ export function filesUnder(dir) {
 }
 
 export const read = (path) => readFileSync(join(root, path), "utf8");
+
+/**
+ * Whether a path exists under the root. The same checks also run in Kick-inPon against the skill originals
+ * (agent-skill/, INC-52), where this repository's README.md, CLAUDE.md and .git are absent: checks on those
+ * files apply only where the files are.
+ */
+export const has = (path) => existsSync(join(root, path));
+/** The repository documents among the given names that are present. */
+export const present = (...paths) => paths.filter(has);
 
 /** Every file of the skills (SKILL.md and references). */
 export const skillFiles = () => filesUnder("skills");

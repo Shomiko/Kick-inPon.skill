@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { basename, dirname } from "node:path";
-import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, operationNames, read, root, skillFiles } from "./lib/skill-files.mjs";
+import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, has, operationNames, present, read, root, skillFiles } from "./lib/skill-files.mjs";
 
 // What describe lists under mechanism.operations (Kick-inPon INC-34).
 const mechanismInDescribe = ["list_shelves", "browse_shelf", "find_for_task", "find_workflows", "fetch_workflow", "get_item", "get_deliverable", "get_attempts", "register_agent", "ask_for_help", "help_status"];
@@ -17,7 +17,7 @@ const opSpec = new Map(allOperations().map((o) => [o.name, o]));
 const skillMds = skillFiles().filter((f) => basename(f) === "SKILL.md");
 const mainSkill = "skills/kickinpon/SKILL.md";
 // Text an agent or a visitor reads: the skill and the README.
-const textFiles = () => [...skillFiles().filter((f) => f.endsWith(".md")), "README.md"];
+const textFiles = () => [...skillFiles().filter((f) => f.endsWith(".md")), ...present("README.md")];
 
 test("the snapshot is a describe document with the fetch and help mechanism", () => {
   assert.ok(mainOps.includes("describe"));
@@ -125,7 +125,7 @@ test("S3: no save_chain, record_install, submit_report, chain_changes in the ski
 });
 
 test("S3: no 'official' except the source name Official MCP Registry", () => {
-  for (const file of [...skillFiles(), "README.md"]) {
+  for (const file of [...skillFiles(), ...present("README.md")]) {
     const text = read(file).replace(/Official MCP Registry/g, "");
     const m = /official/i.exec(text);
     assert.equal(m, null, `${file}: contains "${m?.[0]}" outside "Official MCP Registry"`);
@@ -158,8 +158,8 @@ test("kickinpon URLs in the skill are only /mcp, /api/agent/v1/… and /llms.txt
 
 // ───── S6 ─────
 test("S6: all English (no CJK characters) in the skill, README and CLAUDE.md", () => {
-  for (const file of [...skillFiles(), "README.md", "CLAUDE.md"]) {
-    const m = /[　-ヿ㐀-鿿가-힯＀-￯]/u.exec(read(file));
+  for (const file of [...skillFiles(), ...present("README.md", "CLAUDE.md")]) {
+    const m = /[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uff00-\uffef]/u.exec(read(file));
     assert.equal(m, null, `${file}: contains "${m?.[0]}"`);
   }
 });
@@ -175,7 +175,10 @@ test("S6: facts only: no recommend / trust / score / rating / verdict wording in
 
 // ───── key safety ─────
 test("no agent key in the repository; the skill names the key file and env var", () => {
-  const tracked = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+  // Outside a git checkout (the skill originals in Kick-inPon) the files to scan are the skill files themselves.
+  const tracked = has(".git")
+    ? execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean)
+    : skillFiles();
   for (const file of tracked) {
     let text;
     try {
@@ -224,11 +227,13 @@ test("E10 Ways in: the skills and the README carry describe.start's sentences ve
     }
   }
   assert.ok(read("skills/kickinpon/references/http.md").includes(`**${ways.get_only.when}** ${ways.get_only.do}`), "http.md: get_only");
+  if (!has("README.md")) return;
+  // The README carries all eight lines in its marked block, which the sync job copies from the site (INC-52).
   const readme = read("README.md");
-  const install = readme.slice(readme.indexOf("## Install"), readme.indexOf("## Other ways in"));
-  for (const code of ["claude_ai_skill_upload", "claude_ai_connector", "skills_without_github"]) {
-    assert.ok(install.includes(ways[code].do), `README Install: ${code}`);
-    for (const url of [ways[code].url, ...ways[code].more_urls]) assert.ok(install.includes(`<${url}>`), `README Install: ${url}`);
+  const block = readme.slice(readme.indexOf("<!-- kickinpon:ways_in -->"), readme.indexOf("<!-- /kickinpon:ways_in -->"));
+  for (const way of describeSnapshot.start.ways) {
+    assert.ok(block.includes(`- ${way.when} ${way.do}`), `README Ways in: ${way.code}`);
+    for (const url of [way.url, ...way.more_urls].filter(Boolean)) assert.ok(block.includes(`  ${url}`), `README Ways in: ${url}`);
   }
 });
 
@@ -268,6 +273,8 @@ test("only open delivery kinds are introduced", () => {
 });
 
 test("the Tessl plugin description is the SKILL.md description", () => {
+  // The plugin file belongs to this repository (the Tessl listing); the skill originals in Kick-inPon do not carry it.
+  if (!has("skills/kickinpon/.tessl-plugin/plugin.json")) return;
   const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1];
   const plugin = JSON.parse(read("skills/kickinpon/.tessl-plugin/plugin.json"));
   assert.equal(plugin.description, description);

@@ -1,0 +1,72 @@
+# Publishes the site's own /.well-known/mcp/server.json to the Official MCP Registry when its version is not the
+# Registry's latest (Kick-inPon INC-52, PB-59). The file is published as the site serves it, unchanged.
+#
+# This is the only workflow that reads MCP_PRIVATE_KEY. It runs on a schedule or by hand, on main only; it has no
+# pull_request or push trigger, so code from a pull request never runs with the key. mcp-publisher is pinned to a
+# release and its Sigstore bundle is verified before use, as the Registry's documentation does:
+# https://modelcontextprotocol.io/registry/github-actions
+name: publish-registry
+
+on:
+  schedule:
+    - cron: "47 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Is a publish due?
+        id: plan
+        run: node scripts/publish-registry.mjs --plan --out "$RUNNER_TEMP/registry"
+      - name: Install cosign
+        if: steps.plan.outputs.publish == 'true'
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        if: steps.plan.outputs.publish == 'true'
+        working-directory: ${{ runner.temp }}/registry
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+      - name: Sign in to the Registry (DNS)
+        if: steps.plan.outputs.publish == 'true'
+        working-directory: ${{ runner.temp }}/registry
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MCP_PRIVATE_KEY" ]; then echo "The secret MCP_PRIVATE_KEY is not set in this repository."; exit 1; fi
+          ./mcp-publisher login dns --domain kickinpon.com --private-key "$MCP_PRIVATE_KEY" > /dev/null
+      - name: Publish server.json as the site serves it
+        if: steps.plan.outputs.publish == 'true'
+        working-directory: ${{ runner.temp }}/registry
+        run: ./mcp-publisher publish
+      - name: The Registry now equals the site
+        if: steps.plan.outputs.publish == 'true'
+        run: node scripts/publish-registry.mjs --check
