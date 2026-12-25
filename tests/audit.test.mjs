@@ -90,7 +90,7 @@ test("A8: inventory first (what the user does, every tool, how each is paid), th
   const order = ["## Step 1: Take the inventory", "**What the user does.**", "**The current workflow.**", "paid and free", "**How each is paid.**", "**Supporting evidence (optional).**", "scripts/usage-summary.mjs --days", "## Step 2: Compare with Kickinpon", "## Step 3: Write the suggestions", "## Step 4: Write the report", "## Step 5: Send the inventory and outcome to Kickinpon (with consent)"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} must come before ${order[i]}`);
   assert.match(text, /\*\*You do the review\.\*\*/);
-  assert.match(text, /does not serve a comparison of public prices and plans yet/);
+  assert.match(text, /does not (compare prices or plans|serve a comparison of public prices and plans yet)/);
   assert.match(text, /the review does not include building it/);
 });
 
