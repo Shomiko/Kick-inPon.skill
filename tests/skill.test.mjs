@@ -279,3 +279,36 @@ test("the Tessl plugin description is the SKILL.md description", () => {
   const plugin = JSON.parse(read("skills/kickinpon/.tessl-plugin/plugin.json"));
   assert.equal(plugin.description, description);
 });
+
+// ───── INC-61: BL1-BL4 ─────
+const clientCheck = (file) => read(file).split("\n").find((l) => l.startsWith("**Check your client first.**"));
+
+test("BL1: every skill carries the same client paragraph, the fixed sentence and the same list", () => {
+  const paragraph = clientCheck(mainSkill);
+  assert.ok(paragraph?.includes('"Kickinpon\'s skills do not support <client>."'), "the fixed sentence");
+  const list = read("skills/kickinpon/references/clients.md");
+  for (const file of skillMds) {
+    assert.equal(clientCheck(file), paragraph, `${file}: client paragraph`);
+    assert.equal(read(`${dirname(file)}/references/clients.md`), list, `${dirname(file)}: clients.md`);
+  }
+});
+
+test("BL2: the paragraph comes before the first step and the first URL, and ends the skill", () => {
+  for (const file of skillMds) {
+    const text = read(file);
+    const at = text.indexOf(clientCheck(file));
+    assert.ok(at < text.indexOf("## Step 1") && at < text.indexOf("https://"), file);
+    assert.match(clientCheck(file), /and stop here\./);
+  }
+});
+
+test("BL3: no vendor name in SKILL.md, clients.md or the README", () => {
+  const files = [...skillMds, ...skillMds.map((f) => `${dirname(f)}/references/clients.md`), ...present("README.md")];
+  for (const file of files) assert.doesNotMatch(read(file), /alibaba|baidu|bytedance|meituan|tencent|zhipu/i, file);
+});
+
+test("BL4: the review skill names the relation between credits and tokens, not a missing rate per model", () => {
+  const text = read("skills/kickinpon-audit/SKILL.md");
+  assert.ok(text.includes("does not publish how credits relate to the tokens actually used"));
+  assert.ok(!text.includes("how many credits each model uses"));
+});

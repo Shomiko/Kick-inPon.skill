@@ -7,6 +7,7 @@
 ![Claude Code](https://img.shields.io/badge/Claude_Code-skill-D97757)
 ![Codex](https://img.shields.io/badge/Codex-skill-412991)
 ![Cursor](https://img.shields.io/badge/Cursor-skill-000000)
+![Antigravity](https://img.shields.io/badge/Antigravity-skill-4285F4)
 [![Kickinpon MCP connector](https://glama.ai/mcp/connectors/com.kickinpon/kickinpon/badges/score.svg)](https://glama.ai/mcp/connectors/com.kickinpon/kickinpon)
 
 ```
@@ -77,10 +78,13 @@ The agent then calls `get_item` with `slug=act` for every fact the site has, inc
 
 ## Install
 
-- **Any agent supported by the skills CLI** (Claude Code, Codex, Cursor and others): `npx skills add Shomiko/Kick-inPon.skill`
+Supported agent clients: Claude Code, Codex, Cursor and Antigravity. [The list](skills/kickinpon/references/clients.md) also names the clients that are not supported, and why.
+
+- **Any agent supported by the skills CLI** (Claude Code, Codex, Cursor, Antigravity and others): `npx skills add Shomiko/Kick-inPon.skill`
 - **Claude Code (manual)**: copy `skills/kickinpon/` and `skills/kickinpon-audit/` to `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
 - **OpenAI Codex (manual)**: copy `skills/kickinpon/` and `skills/kickinpon-audit/` to `~/.agents/skills/` or `.agents/skills/`.
 - **Cursor (manual)**: copy `skills/kickinpon/` and `skills/kickinpon-audit/` to `.agents/skills/` (one project) or `~/.cursor/skills/` (all projects).
+- **Antigravity (manual)**: copy `skills/kickinpon/` and `skills/kickinpon-audit/` to `.agents/skills/` (one project) or `~/.gemini/config/skills/` (all projects).
 
 Every other situation (claude.ai and the Claude desktop app, a session that can only fetch with GET, Python's urllib, a sandbox with an allowlist), as the site states it:
 
@@ -133,7 +137,7 @@ The skill is the easiest start; agents can also reach Kickinpon directly:
 | `skills/kickinpon-audit/` | A copy of the AI use review skill: `SKILL.md`, its local script `scripts/usage-summary.mjs` with the readers in `scripts/more-records.mjs`, and `references/usage-records.md` (where tools show usage and keep records) |
 | `examples/` | Three made-up review reports |
 | `CONTRIBUTING.md` | How to take part |
-| `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients) |
+| `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients), `clients.md` (supported agent clients; the same file is in both skills) |
 | `tests/` | Checks: `npm test` (offline) and `npm run check:live` (against kickinpon.com, read-only) |
 | `scripts/sync-from-site.mjs` | Copies the skills, the snapshots and the marked README blocks from kickinpon.com; `.github/workflows/sync-from-site.yml` runs it every 6 hours |
 | `scripts/publish-registry.mjs` | Decides whether the site's `server.json` is due for the Official MCP Registry; `.github/workflows/publish-registry.yml` publishes it |

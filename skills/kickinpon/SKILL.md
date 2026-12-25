@@ -5,6 +5,8 @@ description: Use when the user's task could use a ready-made component (a tool, 
 
 # Kickinpon
 
+**Check your client first.** If the agent client you run in is listed under "Not supported" in [references/clients.md](references/clients.md), tell the user "Kickinpon's skills do not support <client>.", with the client's name in place of `<client>`, and stop here. If you cannot open the list or do not know your client, go on.
+
 Kickinpon is a library of things an agent can take and use on its own. You bring the task, what you already have and the limits of your environment; Kickinpon returns what matches, with the source and basis of every fact and the conditions still to check. You can take one piece and stop there; you never have to take a whole workflow.
 
 You can take four kinds of things:
