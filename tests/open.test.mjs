@@ -34,7 +34,7 @@ test("AU10: the README has no outdated price line, names both skills for a manua
   const text = read("README.md");
   assert.doesNotMatch(text, /no public price comparison/i);
   const manual = text.split("\n").filter((line) => line.includes("(manual)"));
-  assert.equal(manual.length, 3);
+  assert.equal(manual.length, 4);
   for (const line of manual) assert.ok(line.includes("`skills/kickinpon/`") && line.includes("`skills/kickinpon-audit/`"), line);
   assert.ok(text.includes("CONTRIBUTING.md"));
 });

@@ -272,7 +272,7 @@ test("AU1: no file writing, no command line and no sending each have a way throu
   includesAll(text, ["Write \"no records\" only after you looked where that tool keeps them and found none.", "write \"records not checked\" and use the user's word", "were read, were looked for and not found, or were not checked"], "unknown tools");
   assert.ok(read("skills/kickinpon-audit/references/usage-records.md").includes("| WorkBuddy |"));
   // Credits: no cost or saving without the vendor's published rate, and the rest of the report stays.
-  includesAll(text, ["count in credits, never in the model's API price", "do not assess cost or savings for that tool", "its vendor does not publish how many credits each model uses", "write \"credit rate not checked\" instead", "the suggestions for that tool stay in the report"], "credits");
+  includesAll(text, ["Never put a model's API price in their place", "do not assess cost or savings for that tool", "its vendor does not publish how credits relate to the tokens actually used", "write \"relation between credits and tokens not checked\" instead", "the suggestions for that tool stay in the report"], "credits");
   assert.ok(has("skills/kickinpon-audit/references/usage-records.md") && text.includes("(references/usage-records.md)"));
 });
 

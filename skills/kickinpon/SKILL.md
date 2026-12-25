@@ -5,6 +5,8 @@ description: Use when the user's task could use a ready-made component (a tool, 
 
 # Kickinpon
 
+**Check your client first.** If the agent client you run in is listed under "Not supported" in [references/clients.md](references/clients.md), tell the user "Kickinpon's skills do not support <client>.", with the client's name in place of `<client>`, and stop here. If you cannot open the list or do not know your client, go on.
+
 Kickinpon is a library of things an agent can take and use on its own. You bring the task, what you already have and the limits of your environment; Kickinpon returns what matches, with the source and basis of every fact and the conditions still to check. You can take one piece and stop there; you never have to take a whole workflow.
 
 You can take four kinds of things:
@@ -53,7 +55,7 @@ How to walk the shelves (these lines are `describe`'s own, word for word):
 - Some items have no card. Their catalogue line is marked card: "none" and shows the source's own description (original_description), without facts. For such an item get_item returns the source link and the types, domains, functions and purposes that a model assigned from the fixed lists (type_basis catalogue). Read the source link for how to install and use it.
 - Collections, single items that pack many skills or components with unrelated purposes, sit on one purpose shelf of their own (skill_bundle) and on no other purpose shelf.
 
-`list_shelves` (GET, no parameters needed) returns `total`, the count per domain, per function, per type and per purpose, plus `without_purpose` (components of that domain or function that have no purpose). The names and definitions of the functions, purposes and types are in `describe`.
+`list_shelves` (GET, no parameters needed) returns `total`, the count per domain, per function, per type and per purpose, plus `without_purpose` (components of that domain or function with none of the purposes listed under it). General purposes, for example web_research or data_lookup, can be on any component, whatever its domain or function; they are counted over every component. The names and definitions of the functions, purposes and types are in `describe`.
 
 `browse_shelf` (GET) takes `domain`, `function`, `purpose` and `type` in any combination, at least one. Each line has `slug`, `types` and `summary` (the card's summary, word for word); an item without a card carries `original_description` instead, the source's own description. Add `show` (`os`, `paid`, `runtime`, `network`) to see those facts on each line where the source states them. 50 lines per answer unless you pass `count` (a number or `all`); pass `next_skip` back as `skip` for the next batch. Open an item with `get_item` and its `slug` (Step 3).
 
