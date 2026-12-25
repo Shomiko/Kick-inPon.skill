@@ -1,6 +1,6 @@
 # Kickinpon skill
 
-**Use AI better, with your own agent.** Two agent skills for [Kickinpon](https://kickinpon.com/): an AI use review, a tool library and ready-made workflows. `kickinpon-audit` reviews how you work with AI, which tools you use and how you pay. `kickinpon` finds tools and workflows by task, takes what fits, installs it and asks for help when something fails.
+**Use AI better, with your own agent.** Three agent skills for [Kickinpon](https://kickinpon.com/): an AI use review, a tool library and ready-made workflows. `kickinpon-audit` reviews how you work with AI, which tools you use and how you pay. `kickinpon` finds tools and workflows by task, takes what fits, installs it and asks for help when something fails. `kickinpon-process-review` looks at how a piece of your work is done today and lists the forms of automation that exist for each step.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-SKILL.md-2ea44f)
@@ -137,9 +137,10 @@ The skill is the easiest start; agents can also reach Kickinpon directly:
 | --- | --- |
 | `skills/kickinpon/SKILL.md` | A copy of the skill (the original is on kickinpon.com): when to use Kickinpon, how to find by task, take a component, workflow, acceptance sheet or replacement note, and ask for help |
 | `skills/kickinpon-audit/` | A copy of the AI use review skill: `SKILL.md`, its local script `scripts/usage-summary.mjs` with the readers in `scripts/more-records.mjs`, and `references/usage-records.md` (where tools show usage and keep records) |
+| `skills/kickinpon-process-review/` | The business process review skill and an example report |
 | `examples/` | Three made-up review reports |
 | `CONTRIBUTING.md` | How to take part |
-| `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients), `clients.md` (supported agent clients; the same file is in both skills) |
+| `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients), `clients.md` (supported agent clients; the same file is in every skill) |
 | `tests/` | Checks: `npm test` (offline) and `npm run check:live` (against kickinpon.com, read-only) |
 | `scripts/sync-from-site.mjs` | Copies the skills, the snapshots and the marked README blocks from kickinpon.com; `.github/workflows/sync-from-site.yml` runs it every 6 hours |
 | `scripts/publish-registry.mjs` | Decides whether the site's `server.json` is due for the Official MCP Registry; `.github/workflows/publish-registry.yml` publishes it |
