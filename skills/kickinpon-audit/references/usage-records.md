@@ -32,6 +32,29 @@ All of them record the model, the conversation and the tokens. The made-up sampl
 
 Cursor keeps no usable token counts on the machine: use its CSV.
 
+## Records of more tools
+
+The third-party program in Step 1 of the skill ([tokscale](https://github.com/junhoyeo/tokscale) 4.27.2) also looks for the records of these tools. The folders are the ones it uses; `~` is the user's home folder, `%USERPROFILE%` on Windows. We did not try them on real records.
+
+| Tool | Where to look |
+| --- | --- |
+| WorkBuddy | `~/.workbuddy`, `~/.workbuddy-ai` |
+| CodeBuddy | `~/.codebuddy/projects` |
+| Qwen CLI | `~/.qwen/projects` |
+| Kimi CLI, Kimi Code | `~/.kimi/sessions`, `~/.kimi-code/sessions` |
+| Qoder | `~/.qoder/projects` |
+| Zed | `~/.local/share/zed/threads`; macOS `~/Library/Application Support/Zed/threads`; Windows `%LOCALAPPDATA%/Zed/threads` |
+| Kiro | `~/.kiro/sessions` |
+| Junie | `~/.junie/sessions` |
+| Droid | `~/.factory/sessions` |
+| Antigravity CLI, Antigravity IDE extension | `~/.gemini/antigravity-cli/conversations`, `~/.gemini/antigravity/conversations` |
+| Augment Code (command line) | `~/.augment/sessions` |
+| Goose | `~/.local/share/goose/sessions`; Windows `%APPDATA%/Block/goose/data/sessions` |
+| OpenClaw | `~/.openclaw/agents` |
+| LM Studio | `~/.lmstudio/server-logs` |
+
+It knows more tools than these; its page lists them. A tool that is on neither list may still keep records: write "records not checked", not "no records".
+
 ## Chat exports
 
 The user asks for the export in the app's own settings and unzips it. None of these holds token counts.

@@ -16,7 +16,7 @@ The order is fixed: **inventory, compare, suggest**. Inside the inventory: first
 **Every step has a way through.** Do what your session can do, say what was left out, and go on:
 
 - **You cannot write files**: write the report in the conversation.
-- **You have no command line**: skip the script. Use the user's word and the figures they read out from their usage page.
+- **You have no command line**: skip the script. Use the user's word and the figures they read out from their usage page, and write "records not checked".
 - **You cannot send requests**: skip the lookups in Step 2, write "library and prices not checked", and do not offer to send anything. The review ends with the report.
 
 The tool names below are examples. The same steps hold for a tool that is not named here.
@@ -66,13 +66,13 @@ Write the inventory down as a table for the report.
 
   The cost and date columns are optional. `table` holds the totals per model. `unclearNumbers` above 0 means that cells such as 1.234 could mean two things and were left out: say so, and ask the user what the tool shows for one of them. If the table also has a column for the kind of work (a feature, a project), run it once more with that column as `--model-column`: the totals are then per kind of work.
 - **Chat apps** (ChatGPT, Claude, Gemini): if you can already see the user's earlier conversations, you may, once they agree to reading, sort them by kind of work; label it "from the agent's memory, not counted". Otherwise, if you have a command line, tell the user where to export their data and how long it can take (see the reference file). Do not wait for the export: finish the review, and add this part when the file is there. Then `--chats FOLDER` counts the conversations by month and, where the export names it, by model. These exports hold no token counts. Without a command line, use the user's word.
-- **Another tool's records that the script cannot read**: only if the user agrees, separately, to run a third-party program. npx downloads it from npm; use this command as it is and none of its other commands:
+- **A tool that the script does not name**: it may still keep records on this machine. Write "no records" only after you looked where that tool keeps them and found none. The reference file names more tools whose records can be read, and where to look. Read those only if the user agrees, separately, to run a third-party program, and say that it counts every tool it knows on this machine. npx downloads it from npm; use this command as it is and none of its other commands:
 
   ```sh
   npx tokscale@4.27.2 models --json --offline --group-by client,session,model
   ```
 
-  If a conversation changed models, it may give all its tokens to one of them: say so next to its numbers.
+  If a conversation changed models, it may give all its tokens to one of them: say so next to its numbers. If the user does not agree, or you do not know where the tool keeps records, write "records not checked" and use the user's word.
 - **Cloud or web sessions**: there is no local file. If you run inside such a session and have a tool that reads session records, read each session's cumulative usage record (tokens per model), list the sessions by size, and look at tool calls only in the largest. Do not page through every record of every session: that is the model doing a program's work. A cost figure in a record has a basis (for example list price); it is not what a subscriber is charged.
 - **Anything else**: the user's own account pages and invoices, read by the user.
 
@@ -94,7 +94,7 @@ Record nothing else. Do not grade or order requests, do not call one good or bad
 
 Write it as a table with five columns: **work, tool, model, how it is paid, evidence** (records, or the user's word). Do not say which model to use. No record shows whether a cheaper model would do; only a comparison does (Step 4).
 
-State in the report which tools have evidence behind them and which rest on the user's word alone.
+State in the report, for each tool, whether its records were read, were looked for and not found, or were not checked, and which tools rest on the user's word alone.
 
 ## Step 2: Compare with Kickinpon
 

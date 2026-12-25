@@ -282,6 +282,9 @@ test("AU1: no file writing, no command line and no sending each have a way throu
   const text = read(skill);
   includesAll(between(text, "**Every step has a way through.**", "## Step 1"), ["**You cannot write files**: write the report in the conversation.", "**You have no command line**: skip the script.", "**You cannot send requests**: skip the lookups in Step 2", "The review ends with the report."], "the ways through");
   includesAll(between(text, "**Three questions for every tool.**", "**Supporting evidence (optional).**"), ["split by model? By conversation? Does it show cost or quota?", "at most two pages", "If you cannot browse, skip this.", "\"the user's word only\" for that tool and go on"], "the three questions");
+  // A tool nobody named here is "not checked", never "no records" without a look.
+  includesAll(text, ["Write \"no records\" only after you looked where that tool keeps them and found none.", "write \"records not checked\" and use the user's word", "were read, were looked for and not found, or were not checked"], "unknown tools");
+  assert.ok(read("skills/kickinpon-audit/references/usage-records.md").includes("| WorkBuddy |"));
   assert.match(text.slice(text.indexOf("## Step 5")), /If you cannot send requests, skip this step/);
   assert.ok(has("skills/kickinpon-audit/references/usage-records.md") && text.includes("(references/usage-records.md)"));
 });
