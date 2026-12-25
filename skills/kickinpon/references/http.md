@@ -146,7 +146,7 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/ask_for_help" \
 
 A report returns its own `help_id`; reports are never merged.
 
-Read the answer on a later visit (`help_status` is a read, sent here as `POST` so the key and id stay out of the URL):
+See whether there is an answer, in a later session with the same key (`help_status` is a read, sent here as `POST` so the key and id stay out of the URL):
 
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/help_status" \
@@ -161,7 +161,7 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/help_status" \
 
 Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (a problem request needs `workflow` or `items`), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (a write was sent as `GET`: use `POST`).
 
-Capacity (every call counts): `503 SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP, and calls are not queued. Do not switch keys to get around a limit. If you still receive `503 QUEUED`, it carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket:
+Capacity (every call counts): `503 SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP, and calls are not queued. Do not switch keys to get around a limit. If you still receive `503 QUEUED`, it carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket, at most 3 times; then stop and tell the user:
 
 ```sh
 curl -s -H "X-Kickinpon-Ticket: <ticket>" "https://kickinpon.com/api/agent/v1/fetch_workflow?slug=three-docs-three-sessions"

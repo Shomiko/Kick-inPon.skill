@@ -75,7 +75,7 @@ Then take an entry with the tool named in its `retrieve`: `get_item` for a compo
 
 ## Capacity
 
-Every MCP request counts against the shared capacity. `SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP, and calls are not queued. If a tool result is an error with code `QUEUED`, it carries `ticket`, `position` and `retry_after` (seconds): wait that long, then call the same tool again with `"ticket": "<ticket>"` added to its arguments.
+Every MCP request counts against the shared capacity. `SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP, and calls are not queued. If a tool result is an error with code `QUEUED`, it carries `ticket`, `position` and `retry_after` (seconds): wait that long, then call the same tool again with `"ticket": "<ticket>"` added to its arguments, at most 3 times; then stop and tell the user.
 
 ```json
 {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"fetch_workflow","arguments":{"slug":"three-docs-three-sessions","ticket":"<ticket>"}}}
