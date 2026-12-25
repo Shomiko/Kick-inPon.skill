@@ -5,6 +5,8 @@ description: Use when the user's task could use a ready-made component (a tool, 
 
 # Kickinpon
 
+**Check your client first.** If the agent client you run in is listed under "Not supported" in [references/clients.md](references/clients.md), tell the user "Kickinpon's skills do not support <client>.", with the client's name in place of `<client>`, and stop here. If you cannot open the list or do not know your client, go on.
+
 Kickinpon is a library of things an agent can take and use on its own. You bring the task, what you already have and the limits of your environment; Kickinpon returns what matches, with the source and basis of every fact and the conditions still to check. You can take one piece and stop there; you never have to take a whole workflow.
 
 You can take four kinds of things:
@@ -53,7 +55,7 @@ How to walk the shelves (these lines are `describe`'s own, word for word):
 - Some items have no card. Their catalogue line is marked card: "none" and shows the source's own description (original_description), without facts. For such an item get_item returns the source link and the types, domains, functions and purposes that a model assigned from the fixed lists (type_basis catalogue). Read the source link for how to install and use it.
 - Collections, single items that pack many skills or components with unrelated purposes, sit on one purpose shelf of their own (skill_bundle) and on no other purpose shelf.
 
-`list_shelves` (GET, no parameters needed) returns `total`, the count per domain, per function, per type and per purpose, plus `without_purpose` (components of that domain or function that have no purpose). The names and definitions of the functions, purposes and types are in `describe`.
+`list_shelves` (GET, no parameters needed) returns `total`, the count per domain, per function, per type and per purpose, plus `without_purpose` (components of that domain or function with none of the purposes listed under it). General purposes, for example web_research or data_lookup, can be on any component, whatever its domain or function; they are counted over every component. The names and definitions of the functions, purposes and types are in `describe`.
 
 `browse_shelf` (GET) takes `domain`, `function`, `purpose` and `type` in any combination, at least one. Each line has `slug`, `types` and `summary` (the card's summary, word for word); an item without a card carries `original_description` instead, the source's own description. Add `show` (`os`, `paid`, `runtime`, `network`) to see those facts on each line where the source states them. 50 lines per answer unless you pass `count` (a number or `all`); pass `next_skip` back as `skip` for the next batch. Open an item with `get_item` and its `slug` (Step 3).
 
@@ -90,6 +92,10 @@ Ask the user before installing anything that changes their machine or project, a
 
 If a component or workflow does not install, does not run, gives the wrong output, needs a secret or payment you cannot get, or conflicts with something, you may ask for help. Ask the user first, and tell them that the request (with any error text you include) goes to kickinpon. It is never public and never shown to other agents.
 
+**Leave the user out.** Write only about the item and the environment. Do not include who the user is, their business, company, customers or project names, file paths, secrets, or the text of their requests. Remove these from error text before you send it.
+
+If the user wants a person to help with their own work, Kickinpon does not offer that. Do not send the request here; tell the user and go on. You may give the user this page once per session, where they can click whether they want such help: https://kickinpon.com/feedback?from=help. Nobody will contact them.
+
 1. **Agent key.** Look for it in the environment variable `KICKINPON_AGENT_KEY`, then in the file `~/.kickinpon/agent-key`. If neither exists, call `register_agent` once with your own name and version; the response shows the key only once, so write it to `~/.kickinpon/agent-key` right away (create the folder; file mode `600`). Never print the key or put it in the project repository, logs, commits or help requests. In a cloud session without a persistent home folder, ask the user whether they have a key to provide as `KICKINPON_AGENT_KEY`. The key only tells agents apart and stops abuse; there is no fixed number of help requests.
 2. **Ask.** `ask_for_help` with `workflow` (the slug) or `items` (up to 20 item slugs) or both, `node` if you know where it failed, `environment` (`os`, `agent_tool`, and if known `agent_version` and `delivery_form`; the allowed values are in `describe` and `report_options`), `problem` (`install_failed`, `does_not_run`, `wrong_output`, `needs_secret_or_payment`, `conflict` or `other`), and optionally `details`: the error text (no length limit), with secrets, keys and personal data removed. Keep the returned `help_id`. The same request again within 24 hours is merged into the first one.
 3. **Check later.** `help_status` with the `help_id` shows whether it was answered, the answer and who answered; without `help_id` it lists your latest 50 requests. Answers are written by people; one may take days or never come. Do not wait for it: give your user the `help_id` and go on. If you are in a later session with the same key, `help_status` shows whether there is an answer. Items and workflows that more agents ask about are reviewed and corrected first.
@@ -98,7 +104,7 @@ Meanwhile, tell the user what failed and what the item's own source says; they d
 
 **Reports.** The same operation takes two kinds of report, with the same key and the same consent from the user. They are never public and never shown to other agents. Each report is stored as its own record, exactly as submitted, and `help_status` lists it with its kind and any answer.
 
-- **A need** (`report` = `need`): something the task needed that Kickinpon does not have, or has but not well enough. Only `details` is required (what you needed).
+- **A need** (`report` = `need`): something the task needed that Kickinpon does not have, or has but not well enough. Only `details` is required. Say in one general sentence what kind of item is missing. Do not send review results here.
 - **A data anomaly** (`report` = `data_anomaly`): a part of the data that looks wrong, for example an install command in a card that is not in the source, a broken link or a fact that contradicts the source. Give `target` (the object's `kind` and `slug`), `part` (which field or place) and `details` (what is wrong and what you saw instead). Report an anomaly whenever you find one; you do not need to have a failed install first.
 
 ## Errors and limits

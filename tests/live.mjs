@@ -65,9 +65,9 @@ for (const call of gets) {
 //    archive, and the archive and the plain files are byte-identical to skills/<name>/ here. A difference means Kick-inPon's
 //    copy needs a sync PR.
 const indexedSkills = {
-  kickinpon: ["SKILL.md", "references/http.md", "references/mcp.md"],
-  "kickinpon-audit": ["SKILL.md", "references/usage-records.md", "scripts/more-records.mjs", "scripts/usage-summary.mjs"],
-  "kickinpon-process-review": ["SKILL.md", "references/example-report.md"],
+  kickinpon: ["SKILL.md", "references/clients.md", "references/http.md", "references/mcp.md"],
+  "kickinpon-audit": ["SKILL.md", "references/clients.md", "references/usage-records.md", "scripts/more-records.mjs", "scripts/usage-summary.mjs"],
+  "kickinpon-process-review": ["SKILL.md", "references/clients.md", "references/example-report.md"],
 };
 const origin = new URL(base).origin;
 const getBytes = async (url) => {

@@ -1,0 +1,36 @@
+name: Where a tool shows its usage
+description: Tell us where a tool shows what you used, so the review can point others there.
+title: "Usage page: "
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Do not write names, companies, amounts or chat text, and do not attach screenshots of your own usage."
+  - type: input
+    id: tool
+    attributes:
+      label: Tool and plan
+      placeholder: "Example: Cursor, individual plan"
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where is it?
+      description: The menu path or the address of the page, and a link to the tool's documentation if there is one.
+    validations:
+      required: true
+  - type: checkboxes
+    id: shows
+    attributes:
+      label: What does it show?
+      options:
+        - label: Usage by model
+        - label: Usage by conversation or task
+        - label: Cost
+        - label: Remaining quota
+        - label: A button to export a table (CSV)
+  - type: input
+    id: columns
+    attributes:
+      label: Column names of the exported table
+      description: Only the first line of the file, not the rows.

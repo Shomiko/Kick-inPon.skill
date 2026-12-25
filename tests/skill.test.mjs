@@ -144,10 +144,10 @@ test("SKILL.md steps name the operations in order: describe, shelf list, catalog
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `SKILL.md must name ${order[i - 1]} before ${order[i]}`);
 });
 
-// Kickinpon URLs: only the agent entry
-const allowedUrl = (u) => u === "https://kickinpon.com/mcp" || u === "https://kickinpon.com/llms.txt" || u.startsWith("https://kickinpon.com/api/agent/v1/");
+// Kickinpon URLs: only the agent entry, and the feedback page the user may open (Kick-inPon INC-57, INC-58)
+const allowedUrl = (u) => u === "https://kickinpon.com/mcp" || u === "https://kickinpon.com/llms.txt" || u.startsWith("https://kickinpon.com/api/agent/v1/") || /^https:\/\/kickinpon\.com\/feedback\?from=(audit|process-review|help)$/.test(u);
 
-test("kickinpon URLs in the skill are only /mcp, /api/agent/v1/… and /llms.txt", () => {
+test("kickinpon URLs in the skill are only /mcp, /api/agent/v1/…, /llms.txt and the feedback page", () => {
   for (const file of skillFiles()) {
     for (const m of read(file).matchAll(/[a-z]+:\/\/[^\s)"'`<>]*kickinpon\.com[^\s)"'`<>]*/gi)) {
       const url = m[0].replace(/[.,;:]+$/, "");
@@ -278,4 +278,37 @@ test("the Tessl plugin description is the SKILL.md description", () => {
   const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1];
   const plugin = JSON.parse(read("skills/kickinpon/.tessl-plugin/plugin.json"));
   assert.equal(plugin.description, description);
+});
+
+// ───── INC-61: BL1-BL4 ─────
+const clientCheck = (file) => read(file).split("\n").find((l) => l.startsWith("**Check your client first.**"));
+
+test("BL1: every skill carries the same client paragraph, the fixed sentence and the same list", () => {
+  const paragraph = clientCheck(mainSkill);
+  assert.ok(paragraph?.includes('"Kickinpon\'s skills do not support <client>."'), "the fixed sentence");
+  const list = read("skills/kickinpon/references/clients.md");
+  for (const file of skillMds) {
+    assert.equal(clientCheck(file), paragraph, `${file}: client paragraph`);
+    assert.equal(read(`${dirname(file)}/references/clients.md`), list, `${dirname(file)}: clients.md`);
+  }
+});
+
+test("BL2: the paragraph comes before the first step and the first URL, and ends the skill", () => {
+  for (const file of skillMds) {
+    const text = read(file);
+    const at = text.indexOf(clientCheck(file));
+    assert.ok(at < text.indexOf("## Step 1") && at < text.indexOf("https://"), file);
+    assert.match(clientCheck(file), /and stop here\./);
+  }
+});
+
+test("BL3: no vendor name in SKILL.md, clients.md or the README", () => {
+  const files = [...skillMds, ...skillMds.map((f) => `${dirname(f)}/references/clients.md`), ...present("README.md")];
+  for (const file of files) assert.doesNotMatch(read(file), /alibaba|baidu|bytedance|meituan|tencent|zhipu/i, file);
+});
+
+test("BL4: the review skill names the relation between credits and tokens, not a missing rate per model", () => {
+  const text = read("skills/kickinpon-audit/SKILL.md");
+  assert.ok(text.includes("does not publish how credits relate to the tokens actually used"));
+  assert.ok(!text.includes("how many credits each model uses"));
 });

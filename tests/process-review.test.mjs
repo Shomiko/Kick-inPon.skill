@@ -1,7 +1,7 @@
 // Offline checks for the business process review skill (skills/kickinpon-process-review): B1-B8 (Kick-inPon INC-57). Run: npm test. No network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allOperations, describeSnapshot, exampleCalls, filesUnder, frontmatter, read } from "./lib/skill-files.mjs";
+import { allOperations, exampleCalls, filesUnder, frontmatter, read } from "./lib/skill-files.mjs";
 
 const folder = "skills/kickinpon-process-review";
 const skill = `${folder}/SKILL.md`;
@@ -33,7 +33,7 @@ const section = (n) => between(read(example), `\n## ${n}. `, n < 7 ? `\n## ${n +
 
 test("B1: consent before Step 1; the steps in a fixed order; the user's own agent does the review and the texts stay on the user's machine", () => {
   const text = read(skill);
-  inOrder(text, ["**You do the review.**", "**Consent first.**", "## Step 1: Let the user write down how it works now", "## Step 2: Split it into steps and mark them", "## Step 3: Look up each step", "## Step 4: Write the report", "## Step 5: Send the list of steps to Kickinpon (with consent)"]);
+  inOrder(text, ["**You do the review.**", "**Consent first.**", "## Step 1: Let the user write down how it works now", "## Step 2: Split it into steps and mark them", "## Step 3: Look up each step", "## Step 4: Write the report", "## Step 5: Give the user the report", "do not send it, or any part of it, to Kickinpon", "https://kickinpon.com/feedback?from=process-review"]);
   assert.match(text, /what stays on their machine \(the description and the report\)/);
   assert.match(text, /Kickinpon does not see the description or the report\./);
   assert.match(text, /Do not turn it into a questionnaire/);
@@ -63,7 +63,7 @@ test("every step that can fail says how to go on or stop", () => {
     "If you cannot write files where the user can open them, give the whole report in the conversation instead.",
     "If you cannot open web pages, name no product",
     "If the source gives no install steps, tell the user so and leave it there.",
-    "If you cannot get a key or the call fails, tell the user that the list was not sent and stop there",
+    "If no user is present, put the text at the end of the report.",
   ]) assert.ok(text.includes(phrase), `SKILL.md lacks: ${phrase}`);
 });
 
@@ -100,7 +100,7 @@ test("B5: the example report follows the format", () => {
 });
 
 test("B6: only the allowed operations are taught; the example calls use generic phrases", () => {
-  const allowed = ["describe", "list_shelves", "browse_shelf", "find_for_task", "get_item", "fetch_workflow", "ask_for_help"];
+  const allowed = ["describe", "list_shelves", "browse_shelf", "find_for_task", "get_item", "fetch_workflow"];
   const known = allOperations().map((o) => o.name);
   for (const op of allowed) assert.ok(known.includes(op), `the describe snapshot lacks ${op}`);
   for (const file of filesUnder(folder)) {
@@ -112,28 +112,20 @@ test("B6: only the allowed operations are taught; the example calls use generic 
   assert.equal(calls[1].args.task, "match supplier invoices to purchase orders");
 });
 
-test("B7: the list sent back needs consent, is valid JSON with fixed fields and holds nothing private", () => {
+test("B7: nothing is sent back; the user gets the page address once and the review ends", () => {
   const step5 = between(read(skill), "## Step 5");
-  assert.match(step5, /If they decline, send nothing/);
-  const raw = /```json\n([\s\S]*?)```/.exec(step5)[1];
-  const sent = JSON.parse(raw);
-  assert.deepEqual(Object.keys(sent), ["format", "main_line", "steps", "missing"]);
-  assert.equal(sent.format, "kickinpon-process-review/1");
-  assert.ok(["money", "data", "approval", "goods"].includes(sent.main_line));
-  const functions = describeSnapshot.facts.functions.list.map((f) => f.slug);
-  for (const s of sent.steps) {
-    assert.deepEqual(Object.keys(s), ["step", "function", "status", "outcome", "entries"]);
-    assert.ok(functions.includes(s.function), s.function);
-    assert.ok(statuses.includes(s.status), s.status);
-    assert.ok(["exists", "none"].includes(s.outcome));
-    assert.equal(s.entries.length > 0, s.outcome === "exists");
+  assert.ok(step5.includes("Kickinpon does not collect it: do not send it, or any part of it, to Kickinpon."));
+  assert.ok(step5.includes("Do not open the page or click for them, and do not wait for an answer. If no user is present, put the text at the end of the report. The review ends here."));
+  assert.equal([...step5.matchAll(/https:\/\/\S+?(?="|\s|$)/g)].map((m) => m[0]).join(" "), "https://kickinpon.com/feedback?from=process-review");
+  assert.ok(read(skill).trimEnd().endsWith("The review ends here."), "nothing follows the ending");
+  for (const file of filesUnder(folder)) {
+    assert.doesNotMatch(read(file), /ask_for_help|register_agent|help_status|kickinpon-process-review\/1|agent key/i, file);
+    assert.doesNotMatch(read(file), /in return|in exchange|kickinpon gets|review is free|free review/i, file);
   }
-  assert.doesNotMatch(raw, /\/Users\/|@|[$€¥]\s?\d|\d{3,}/);
-  for (const file of filesUnder(folder)) assert.doesNotMatch(read(file), /in return|in exchange|kickinpon gets|review is free|free review/i, file);
 });
 
-test("B8: the folder holds the two files, the name matches, and no consulting firm is named", () => {
-  assert.deepEqual(filesUnder(folder), [skill, example]);
+test("B8: the folder holds the three files, the name matches, and no consulting firm is named", () => {
+  assert.deepEqual(filesUnder(folder), [skill, `${folder}/references/clients.md`, example]);
   assert.equal(Object.fromEntries(frontmatter(read(skill))).name, "kickinpon-process-review");
   for (const file of filesUnder(folder)) assert.doesNotMatch(read(file), /mckinsey|deloitte|kpmg|\bbcg\b|boston consulting|\bbain\b|pwc|pricewaterhouse|ernst|accenture/i, file);
 });

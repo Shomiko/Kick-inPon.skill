@@ -1,4 +1,4 @@
-// Offline checks for the AI use review skill (skills/kickinpon-audit): A1-A10 (INC-40), V1-V7 (INC-43) and P11 (INC-46). Run: npm test. No network.
+// Offline checks for the AI use review skill (skills/kickinpon-audit): A1-A10 (INC-40), V1-V7 (INC-43), P11 (INC-46) and AU1-AU9 (INC-59). Run: npm test. No network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -6,11 +6,14 @@ import { join } from "node:path";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { allOperations, exampleCalls, filesUnder, frontmatter, has, present, read, root } from "./lib/skill-files.mjs";
+import { loadSqlite } from "../skills/kickinpon-audit/scripts/more-records.mjs";
 import { FORMAT, commandShape, splitCommands, summarize } from "../skills/kickinpon-audit/scripts/usage-summary.mjs";
 
 const skill = "skills/kickinpon-audit/SKILL.md";
 const script = "skills/kickinpon-audit/scripts/usage-summary.mjs";
-const fixtures = { claudeDir: join(root, "tests/fixtures/claude"), codexDir: join(root, "tests/fixtures/codex"), days: 30, now: Date.parse("2026-12-15T00:00:00Z") };
+const moreRecords = "skills/kickinpon-audit/scripts/more-records.mjs";
+const cliArgs = ["--only", "claude-code,codex"];
+const fixtures = { claudeDir: join(root, "tests/fixtures/claude"), codexDir: join(root, "tests/fixtures/codex"), only: ["claude-code", "codex"], days: 30, now: Date.parse("2026-12-15T00:00:00Z") };
 // Strings that appear in the fixture logs as arguments, paths, secrets or names.
 const privateStrings = ["ACME-SECRET", "hunter2", "convert.py", "invoice.pdf", "build-acme", "out.csv", "/Users/x"];
 
@@ -18,7 +21,7 @@ test("A1: the audit skill states consent first, raw logs stay local, facts only,
   const text = read(skill);
   const description = Object.fromEntries(frontmatter(text)).description;
   for (const word of ["audit", "inventory", "find_for_task", "without consent"]) assert.ok(description.includes(word), `description lacks ${word}`);
-  for (const phrase of ["**Consent first.**", "**Go where the work is.**", "**Raw logs never leave the machine.**", "**Facts only.**", "**Estimates are labelled.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
+  for (const phrase of ["**Consent first.**", "**Go where the work is.**", "**Raw logs never leave the machine.**", "**Facts only.**", "**Estimates are labelled.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`"]) {
     assert.ok(text.includes(phrase), `SKILL.md lacks ${phrase}`);
   }
   assert.ok(text.indexOf("**Consent first.**") < text.indexOf("## Step 1"), "consent comes before Step 1");
@@ -87,42 +90,42 @@ test("A3: --schema lists key names and value types only", async () => {
 test("A8: inventory first (what the user does, every tool, how each is paid), then compare, then suggest; logs are supporting evidence", () => {
   const text = read(skill);
   const at = (phrase) => { const i = text.indexOf(phrase); assert.ok(i >= 0, `SKILL.md lacks ${phrase}`); return i; };
-  const order = ["## Step 1: Take the inventory", "**What the user does.**", "**The current workflow.**", "paid and free", "**How each is paid.**", "**Supporting evidence (optional).**", "scripts/usage-summary.mjs --days", "## Step 2: Compare with Kickinpon", "## Step 3: Write the suggestions", "## Step 4: Write the report", "## Step 5: Send the inventory and outcome to Kickinpon (with consent)"];
+  const order = ["## Step 1: Take the inventory", "**What the user does.**", "**The current workflow.**", "paid and free", "**How each is paid.**", "**Supporting evidence (optional).**", "scripts/usage-summary.mjs --days", "## Step 2: Compare with Kickinpon", "## Step 3: Write the suggestions", "## Step 4: Write the report", "## Step 5: Give the user the report"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} must come before ${order[i]}`);
   assert.match(text, /\*\*You do the review\.\*\*/);
   assert.match(text, /does not (compare prices or plans|serve a comparison of public prices and plans yet)/);
   assert.match(text, /the review does not include building it/);
 });
 
-test("A9: the report sent back is one need report with the user's consent, in the format kickinpon-audit/1, and its example has no private data", () => {
+test("A9: the report stays with the user: no send step, no report format, no agent key", () => {
   const text = read(skill);
   const step5 = text.slice(text.indexOf("## Step 5"));
-  assert.match(step5, /If they decline, send nothing/);
-  const block = /```json\n([\s\S]*?)```/.exec(step5);
-  const example = JSON.parse(block[1]);
-  assert.equal(example.format, "kickinpon-audit/1");
-  // INC-43: prompt_sample (optional, counts only) follows the fixed fields.
-  assert.deepEqual(Object.keys(example), ["format", "user", "tools", "steps", "evidence", "missing", "prompt_sample"]);
-  for (const t of example.tools) assert.deepEqual(Object.keys(t), ["name", "role", "runs", "paid", "plan", "limits"]);
-  for (const st of example.steps) {
-    assert.deepEqual(Object.keys(st), ["step", "kind", "per_month", "outcome", "entries"]);
-    assert.ok(["deterministic", "judgement"].includes(st.kind));
-    assert.ok(["exists", "small_program", "leave"].includes(st.outcome));
-  }
-  assert.doesNotMatch(block[1], /\/Users\/|@|\$\d/);
+  assert.match(step5, /The report belongs to the user\. Kickinpon does not collect it: do not send it, or any part of it, to Kickinpon\./);
+  assert.match(step5, /The review ends here\./);
+  // INC-58 KF8: the feedback page is offered once, never opened or clicked for the user
+  assert.ok(step5.includes("https://kickinpon.com/feedback?from=audit"));
+  for (const s of ["give the user this text once, in their language", "Do not open the page or click for them, and do not wait for an answer.", "If no user is present, put the text at the end of the report."]) assert.ok(step5.includes(s), s);
+  for (const p of ["ask_for_help", "register_agent", "help_status", "kickinpon-audit/1", "agent key", "```json"]) assert.ok(!text.includes(p), `SKILL.md contains ${p}`);
+  assert.match(text, /what stays on their machine \(everything you collect\)/);
+  assert.match(text, /\*\*What was sent\*\*: the exact sentences sent to Kickinpon to search\./);
 });
 
 test("A4: the script has no network or process-spawning code and runs from the command line", () => {
   const code = read(script);
   const imports = [...code.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]).sort();
-  assert.deepEqual(imports, ["node:fs", "node:os", "node:path", "node:readline", "node:url"]);
-  assert.doesNotMatch(code, /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|https?:\/\/|WebSocket|XMLHttpRequest/);
-  const out = execFileSync(process.execPath, [join(root, script), "--claude-dir", fixtures.claudeDir, "--codex-dir", fixtures.codexDir, "--days", "100000"], { encoding: "utf8" });
+  assert.deepEqual(imports, ["./more-records.mjs", "node:fs", "node:os", "node:path", "node:readline", "node:url"]);
+  const more = read(moreRecords);
+  assert.deepEqual([...more.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]).sort(), ["node:fs", "node:os", "node:path"]);
+  // The one module loaded another way is Node's own SQLite reader, which older Node versions do not have.
+  assert.deepEqual([...(code + more).matchAll(/getBuiltinModule\?\.\("([^"]+)"\)/g)].map((m) => m[1]), ["node:sqlite"]);
+  assert.equal((code + more).split("getBuiltinModule").length, 2);
+  for (const text of [code, more]) assert.doesNotMatch(text, /\bfetch\s*\(|\bimport\s*\(|\brequire\s*\(|https?:\/\/|WebSocket|XMLHttpRequest/);
+  const out = execFileSync(process.execPath, [join(root, script), "--claude-dir", fixtures.claudeDir, "--codex-dir", fixtures.codexDir, ...cliArgs, "--days", "100000"], { encoding: "utf8" });
   assert.equal(JSON.parse(out).format, FORMAT);
   // Started through a symlink it still runs.
   const link = join(mkdtempSync(join(tmpdir(), "audit-")), "summary.mjs");
   symlinkSync(join(root, script), link);
-  const viaLink = execFileSync(process.execPath, [link, "--claude-dir", fixtures.claudeDir, "--codex-dir", fixtures.codexDir], { encoding: "utf8" });
+  const viaLink = execFileSync(process.execPath, [link, "--claude-dir", fixtures.claudeDir, "--codex-dir", fixtures.codexDir, ...cliArgs], { encoding: "utf8" });
   assert.equal(JSON.parse(viaLink).format, FORMAT);
 });
 
@@ -141,7 +144,6 @@ test("A5: a saving is never stated as a fact; an estimate is a share per part wi
   const report = text.slice(text.indexOf("## Step 4"), text.indexOf("## Step 5"));
   assert.match(report, /\*\*Estimated savings\*\* \(optional\)[^\n]*\*\*Basis:\*\*[^\n]*the label from the rules above/);
   assert.match(report, /An estimate is not a measurement/);
-  assert.match(text.slice(text.indexOf("## Step 5")), /and no estimates\./);
   if (has("README.md")) assert.doesNotMatch(read("README.md"), /sav\w+ (up to |about |around )?\d/i);
 });
 
@@ -178,7 +180,7 @@ function manyPrompts() {
     }
     writeFileSync(join(proj, id + ".jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
   }
-  return { claudeDir: join(dir, "claude"), codexDir: join(dir, "codex"), days: 30, now: Date.parse("2026-12-15T00:00:00Z") };
+  return { claudeDir: join(dir, "claude"), codexDir: join(dir, "codex"), only: ["claude-code", "codex"], days: 30, now: Date.parse("2026-12-15T00:00:00Z") };
 }
 
 test("V1: conversations holds fixed counts for the fixture logs, longest first by tokens, with no session id, path or content", async () => {
@@ -189,12 +191,12 @@ test("V1: conversations holds fixed counts for the fixture logs, longest first b
     tokens: { median: 1073, max: 1185 },
     promptsPerConversation: { median: 1, max: 1 },
     promptChars: { median: 51, max: 52 },
-    longest: [{ client: "claude-code", turns: 2, tokens: 1185, prompts: 1 }, { client: "codex", turns: 2, tokens: 960, prompts: 1 }],
+    longest: [{ client: "claude-code", turns: 2, tokens: 1185, prompts: 1, models: [{ model: "claude-x", tokens: 1185 }] }, { client: "codex", turns: 2, tokens: 960, prompts: 1, models: [{ model: "gpt-y", tokens: 960 }] }],
   });
   const many = (await summarize(manyPrompts())).conversations;
   assert.deepEqual([many.count, many.turns, many.tokens], [3, { median: 9, max: 15 }, { median: 1035, max: 1725 }]);
   assert.deepEqual(many.longest.map((c) => c.tokens), [1725, 1035, 115]);
-  for (const c of many.longest) assert.deepEqual(Object.keys(c), ["client", "turns", "tokens", "prompts"]);
+  for (const c of many.longest) assert.deepEqual(Object.keys(c), ["client", "turns", "tokens", "prompts", "models"]);
   const text = JSON.stringify(s.conversations) + JSON.stringify(many);
   for (const p of [...privateStrings, "s1", "rollout-a", "c1", "request"]) assert.ok(!text.includes(p), `conversations contains ${p}`);
 });
@@ -224,21 +226,13 @@ test("V3: promptSample is at most 20 requests of at most 300 characters, the sam
   assert.equal(few.promptSample.length, 2);
 });
 
-test("V4: the skill asks again before reading requests, lists the four questions, carries the fixed label and forbids grades, quotes and sending request text", () => {
+test("V4: the skill asks again before reading requests, lists the four questions, carries the fixed label and forbids grades and quotes", () => {
   const text = read(skill);
   const part = text.slice(text.indexOf("**Reading a sample of requests"), text.indexOf("## Step 2"));
   assert.ok(part.indexOf("ask the user again whether you may") < part.indexOf("run the script with `--prompts`"), "consent before reading");
   for (const q of ["Does it state the goal?", "Does it name the input or the file to work on?", "Does it say what result is wanted?", "Is the next request a correction of this one?"]) assert.ok(part.includes(q), `lacks: ${q}`);
   for (const phrase of ["Do not grade or order requests", "do not quote a request anywhere"]) assert.ok(part.includes(phrase), `lacks: ${phrase}`);
   assert.ok(text.includes("\"Agent's reading of a sample of N prompts, not a measured fact.\""), "fixed label");
-  assert.match(text.slice(text.indexOf("## Step 5")), /The text of a request is never sent\./);
-});
-
-test("V5: the example sent back is valid JSON and prompt_sample holds numbers only", () => {
-  const text = read(skill);
-  const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(text.slice(text.indexOf("## Step 5")))[1]);
-  assert.deepEqual(Object.keys(example.prompt_sample), ["read", "goal_stated", "input_named", "result_stated", "followed_by_correction"]);
-  for (const v of Object.values(example.prompt_sample)) assert.equal(typeof v, "number");
 });
 
 test("V6: the skill compares the inventory with tool call counts, only for tools with local records", () => {
@@ -246,8 +240,8 @@ test("V6: the skill compares the inventory with tool call counts, only for tools
   assert.match(text, /\*\*Tools in the inventory against the counts\.\*\*[^\n]*List the paid tools with few or no calls in the period\. Do this only for tools with local records/);
 });
 
-test("V7: the summary format is kickinpon-usage-summary/2 and the public word is AI use review", () => {
-  assert.equal(FORMAT, "kickinpon-usage-summary/2");
+test("V7: the summary format is kickinpon-usage-summary/3 and the public word is AI use review", () => {
+  assert.equal(FORMAT, "kickinpon-usage-summary/3");
   assert.match(read(skill), /^# Kickinpon AI use review$/m);
   if (has("README.md")) assert.ok(read("README.md").includes("## AI use review"));
 });
@@ -263,4 +257,255 @@ test("P11: Step 2 uses find_prices; every price carries its date and link; no re
   assert.ok(allOperations().some((o) => o.name === "find_prices"), "the describe snapshot lists find_prices");
   // The main skill does not teach prices.
   assert.ok(!read("skills/kickinpon/SKILL.md").includes("find_prices"));
+});
+
+// ───── INC-59: AU1-AU9 ─────
+
+const between = (text, from, to) => { const a = text.indexOf(from); assert.ok(a >= 0, `lacks ${from}`); const b = text.indexOf(to, a); assert.ok(b > a, `lacks ${to} after ${from}`); return text.slice(a, b); };
+const includesAll = (text, phrases, where) => { for (const p of phrases) assert.ok(text.includes(p), `${where} lacks: ${p}`); };
+
+test("AU1: no file writing, no command line and no sending each have a way through; the three questions end after at most two pages", () => {
+  const text = read(skill);
+  includesAll(between(text, "**Every step has a way through.**", "## Step 1"), ["**You cannot write files**: write the report in the conversation.", "**You have no command line**: skip the script.", "**You cannot send requests**: skip the lookups in Step 2", "The review ends with the report."], "the ways through");
+  includesAll(between(text, "**Three questions for every tool.**", "**Supporting evidence (optional).**"), ["split by model? By conversation? Does it show cost or quota?", "at most two pages", "If you cannot browse, skip this.", "\"the user's word only\" for that tool and go on"], "the three questions");
+  // A tool nobody named here is "not checked", never "no records" without a look.
+  includesAll(text, ["Write \"no records\" only after you looked where that tool keeps them and found none.", "write \"records not checked\" and use the user's word", "were read, were looked for and not found, or were not checked"], "unknown tools");
+  assert.ok(read("skills/kickinpon-audit/references/usage-records.md").includes("| WorkBuddy |"));
+  // Credits: no cost or saving without the vendor's published rate, and the rest of the report stays.
+  includesAll(text, ["Never put a model's API price in their place", "do not assess cost or savings for that tool", "its vendor does not publish how credits relate to the tokens actually used", "write \"relation between credits and tokens not checked\" instead", "the suggestions for that tool stay in the report"], "credits");
+  assert.ok(has("skills/kickinpon-audit/references/usage-records.md") && text.includes("(references/usage-records.md)"));
+});
+
+test("AU2: records come before questions; the work and model table has five columns; the comparison records three things and the user decides", () => {
+  const text = read(skill);
+  assert.match(text, /first ask which tools the user has, then, with consent, read the records those tools keep, then ask only for what the records do not show/);
+  const part = between(text, "**Which work goes to which model.**", "## Step 2");
+  includesAll(part, ["five columns: **work, tool, model, how it is paid, evidence**", "Do not say which model to use."], "the table");
+  assert.ok(part.indexOf("`--titles`") < part.indexOf("Otherwise ask the user"), "records before the user's word");
+  includesAll(between(text, "**How to measure a change**", "**What was sent**"), ["same input to both models", "what it cost, whether it was finished, and how many rounds of correction it took", "The user decides"], "the comparison");
+});
+
+test("AU3: the report opens with one page in plain words, without tokens, scripts, percentages or advice to switch", () => {
+  const report = between(read(skill), "## Step 4: Write the report", "## Step 5");
+  assert.match(report, /1\. \*\*In short\*\*: at most one page[^\n]*no tokens, no scripts, no advice to change tools or settings/);
+  // The sample reports live in the public repository only.
+  if (has("examples")) {
+    const files = filesUnder("examples").filter((f) => f.endsWith(".md") && !f.endsWith("README.md"));
+    assert.equal(files.length, 3);
+    for (const file of files) {
+      const text = read(file);
+      assert.match(text.slice(0, 400), /made[- ]up/i, `${file} says it is made up`);
+      assert.doesNotMatch(between(text, "## 1. In short", "## 2."), /token|script|switch|percent|%/i, file);
+    }
+  }
+});
+
+test("AU4: counting and reading words are two consents, the model service is named, and no sign-in data is read", () => {
+  const rules = between(read(skill), "Rules for the whole review:", "## Step 1");
+  includesAll(rules, ["**Counting and reading are two consents.**", "Ask again before you read any words", "go to the model service behind this agent", "A user who agrees only to counting still gets a full review.", "Do not read login tokens, cookies or passwords"], "the rules");
+});
+
+const sampleNow = Date.parse("2026-12-15T00:00:00Z");
+const at = (minute) => Date.parse("2026-12-10T10:00:00Z") + minute * 60000;
+const isoAt = (minute) => new Date(at(minute)).toISOString();
+const newDir = (...parts) => { const dir = join(mkdtempSync(join(tmpdir(), "kickinpon-audit-au-")), ...parts); mkdirSync(dir, { recursive: true }); return dir; };
+const jsonLines = (list) => list.map((o) => JSON.stringify(o)).join("\n") + "\n";
+const secret = "ACME-SECRET hunter2 /Users/x/private.txt";
+const totals = (s) => Object.fromEntries(s.models.map((m) => [m.model, m.input + m.output + m.cacheRead + m.cacheWrite]));
+
+test("AU5: a Codex conversation that changes models gives each model its own tokens, also when it began before the period", async () => {
+  const dir = newDir();
+  const count = (minute, input, output) => ({ timestamp: isoAt(minute), type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, cached_input_tokens: 0, output_tokens: output } } } });
+  const lines = [
+    { timestamp: isoAt(0), type: "turn_context", payload: { model: "model-a" } },
+    { timestamp: isoAt(1), type: "event_msg", payload: { type: "user_message", message: "first" } },
+    count(2, 6000, 1000), count(3, 9000, 1000), count(3, 9000, 1000),
+    { timestamp: isoAt(4), type: "turn_context", payload: { model: "model-b" } },
+    count(5, 9150, 1050),
+  ];
+  writeFileSync(join(dir, "rollout-b.jsonl"), jsonLines(lines));
+  const run = (days) => summarize({ codexDir: dir, only: ["codex"], days, now: sampleNow });
+  const s = await run(30);
+  assert.deepEqual(totals(s), { "model-a": 10000, "model-b": 200 });
+  assert.deepEqual(s.conversations.longest[0].models, [{ model: "model-a", tokens: 10000 }, { model: "model-b", tokens: 200 }]);
+  // The period starts between the two models: only what was used inside it counts.
+  assert.deepEqual(totals(await run((sampleNow - at(4.5)) / 86400000)), { "model-b": 200 });
+});
+
+/** One made-up sample per further format; in each, one conversation changes models. */
+function moreSamples(sqlite) {
+  const dirs = {};
+  // Cline, Roo Code, Kilo Code extension: the model on the entry, by the time of the history message, and by its position.
+  const task = (client, modelInfo, timed) => {
+    const dir = newDir("tasks", "t1");
+    const request = (minute, model, input) => ({ ts: at(minute), type: "say", say: "api_req_started", text: JSON.stringify({ request: secret, tokensIn: input, tokensOut: 10, cacheReads: 5, cacheWrites: 1 }), ...(modelInfo ? { modelInfo: { modelId: model } } : {}) });
+    writeFileSync(join(dir, "ui_messages.json"), JSON.stringify([{ ts: at(0), type: "say", say: "text", text: `Fix the login ${secret}` }, request(1, "model-a", 100), request(3, "model-b", 200), { ts: at(4), type: "say", say: "user_feedback", text: "again" }]));
+    const history = (minute, model) => ({ role: "user", ...(timed ? { ts: at(minute) } : {}), content: [{ type: "text", text: `${secret} <model>${model}</model>` }] });
+    if (!modelInfo) writeFileSync(join(dir, "api_conversation_history.json"), JSON.stringify([history(1.1, "model-a"), { role: "assistant", content: secret }, history(3.1, "model-b")]));
+    dirs[client] = join(dir, "..", "..");
+  };
+  task("cline", true, false);
+  task("roo-code", false, true);
+  task("kilo-code", false, false);
+  // Gemini CLI: one file per format; the second writes a message twice, the last one counts.
+  const chats = newDir("project", "chats");
+  const answer = (id, minute, model, input) => ({ id, timestamp: isoAt(minute), type: "gemini", model, content: secret, tokens: { input, output: 10, cached: 50, thoughts: 5, tool: 0, total: input + 15 } });
+  writeFileSync(join(chats, "session-1.json"), JSON.stringify({ sessionId: "g1", messages: [{ id: "u", timestamp: isoAt(0), type: "user", content: [{ text: `Fix the login ${secret}` }] }, answer("a", 1, "model-a", 101), answer("b", 2, "model-b", 201)] }));
+  writeFileSync(join(chats, "session-2.jsonl"), jsonLines([{ sessionId: "g2", startTime: isoAt(5) }, { id: "u", timestamp: isoAt(5), type: "user", content: "second" }, answer("a", 6, "model-a", 60), answer("a", 6, "model-a", 185)]));
+  dirs["gemini-cli"] = join(chats, "..", "..");
+  if (!sqlite) return dirs;
+  const database = (path, statements) => { const db = new sqlite.DatabaseSync(path); for (const [sql, ...rows] of statements) { if (!rows.length) db.exec(sql); for (const r of rows) db.prepare(sql).run(...r); } db.close(); };
+  const message = (role, model, input) => JSON.stringify(role === "user" ? { role } : { role, modelID: model, tokens: { input, output: 10, reasoning: 5, cache: { read: 1, write: 0 } } });
+  const old = [
+    ["CREATE TABLE session (id TEXT, parent_id TEXT, title TEXT); CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT); CREATE TABLE part (id TEXT, message_id TEXT, data TEXT)"],
+    ["INSERT INTO session VALUES (?,?,?)", ["s1", null, `Fix the login ${secret}`], ["s2", "s1", "helper"]],
+    ["INSERT INTO message VALUES (?,?,?,?)", ["m1", "s1", at(0), message("user")], ["m2", "s1", at(1), message("assistant", "model-a", 100)], ["m3", "s2", at(2), message("assistant", "model-b", 200)]],
+    ["INSERT INTO part VALUES (?,?,?)", ["p1", "m1", JSON.stringify({ type: "text", text: `Fix it ${secret}` })], ["p2", "m1", JSON.stringify({ type: "text", text: "added by the tool", synthetic: true })]],
+  ];
+  const kilo = newDir();
+  database(join(kilo, "kilo.db"), old);
+  dirs.kilo = kilo;
+  // OpenCode after its upgrade: the old tables stay, the new ones repeat a message and add one.
+  const opencode = newDir();
+  const v2 = (model, input) => JSON.stringify({ model: { id: model, providerID: "p" }, tokens: { input, output: 10, reasoning: 5, cache: { read: 1, write: 0 } } });
+  database(join(opencode, "opencode.db"), [...old,
+    ["CREATE TABLE session_v2 (id TEXT, parent_id TEXT, title TEXT); CREATE TABLE session_message (id TEXT, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, data TEXT)"],
+    ["INSERT INTO session_v2 VALUES (?,?,?)", ["s1", null, `Fix the login ${secret}`]],
+    ["INSERT INTO session_message VALUES (?,?,?,?,?,?)", ["m2", "s1", "assistant", 1, at(1), v2("model-a", 100)], ["m4", "s1", "assistant", 2, at(3), v2("model-b", 300)]],
+  ]);
+  dirs.opencode = opencode;
+  const copilot = newDir();
+  database(join(copilot, "session-store.db"), [
+    ["CREATE TABLE sessions (id TEXT, summary TEXT); CREATE TABLE assistant_usage_events (id INTEGER, session_id TEXT, model TEXT, input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, created_at TEXT)"],
+    ["INSERT INTO sessions VALUES (?,?)", ["c1", `Fix the login ${secret}`]],
+    ["INSERT INTO assistant_usage_events VALUES (?,?,?,?,?,?,?,?)", [1, "c1", "model-a", 100, 10, 40, 10, "2026-12-10 10:00:00"], [2, "c1", "model-b", 200, 10, 0, 0, "2026-12-10 10:05:00"], [3, "c1", "model-b", 999, 10, 0, 0, "2026-10-01 10:05:00"]],
+  ]);
+  dirs["copilot-cli"] = copilot;
+  return dirs;
+}
+
+const expectedTotals = {
+  cline: { "model-a": 116, "model-b": 216 }, "roo-code": { "model-a": 116, "model-b": 216 }, "kilo-code": { "model-a": 116, "model-b": 216 },
+  "gemini-cli": { "model-a": 316, "model-b": 216 },
+  kilo: { "model-a": 116, "model-b": 216 }, opencode: { "model-a": 116, "model-b": 532 }, "copilot-cli": { "model-a": 110, "model-b": 210 },
+};
+const databases = ["kilo", "opencode", "copilot-cli"];
+
+test("AU6: each further format gives the models, conversations and tokens written down beforehand, also when a conversation changes models", async () => {
+  const sqlite = loadSqlite();
+  const dirs = moreSamples(sqlite);
+  for (const client of Object.keys(dirs)) {
+    const s = await summarize({ only: [client], dirs, days: 30, now: sampleNow });
+    assert.deepEqual(totals(s), expectedTotals[client], client);
+    assert.equal(s.conversations.count, client === "gemini-cli" ? 2 : 1, client);
+    assert.deepEqual([s.sources[0].tested, s.sources[0].notRead], ["made-up samples only", null], client);
+    assert.equal(s.conversations.longest[0].models.length, 2, client);
+  }
+  // A task that began before the period: only what falls inside it counts, with its own model and the task's title.
+  const old = newDir("tasks", "t1");
+  const entry = (ts, tokensIn, model) => ({ ts, type: "say", say: "api_req_started", text: JSON.stringify({ tokensIn }), ...(model ? { modelInfo: { modelId: model } } : {}) });
+  const september = Date.parse("2026-09-01T00:00:00Z");
+  writeFileSync(join(old, "ui_messages.json"), JSON.stringify([{ ts: september, type: "say", say: "text", text: "Long task" }, entry(september, 50000, "model-a"), entry(at(0), 100)]));
+  for (const client of ["cline", "roo-code", "kilo-code"]) {
+    const s = await summarize({ only: [client], dirs: { [client]: join(old, "..", "..") }, days: 30, now: sampleNow, titles: true });
+    assert.deepEqual([totals(s), s.sources[0].first, s.sources[0].userPrompts, s.titles.list[0].title], [{ "model-a": 100 }, isoAt(0), 0, "Long task"], client);
+  }
+  // Without Node's SQLite reader the run ends normally and says what was not read.
+  const dir = newDir();
+  writeFileSync(join(dir, "kilo.db"), "");
+  writeFileSync(join(dir, "opencode.db"), "");
+  writeFileSync(join(dir, "session-store.db"), "");
+  const without = await summarize({ only: databases, dirs: Object.fromEntries(databases.map((c) => [c, dir])), sqlite: null, now: sampleNow });
+  for (const src of without.sources) assert.match(src.notRead, /needs Node 22\.13 or later/, src.client);
+  assert.deepEqual(without.models, []);
+  // A file that is not the expected database does not stop the run either.
+  if (sqlite) {
+    writeFileSync(join(dir, "kilo.db"), "not a database ".repeat(100));
+    assert.match((await summarize({ only: ["kilo"], dirs: { kilo: dir }, now: sampleNow })).sources[0].notRead, /could not be read/);
+  }
+});
+
+test("AU7: --table adds up the named columns and lists the columns when a name is wrong", async () => {
+  const dir = newDir();
+  const a = join(dir, "a.csv");
+  const b = join(dir, "b.csv");
+  writeFileSync(a, '\uFEFFDate,User,Model,"Total Tokens",Cost\r\n2026-12-01T08:00:00Z,x,model-a,"1,000",$0.10\r\n2026-12-03T08:00:00Z,x,model-b,50,Included\r\n2026-12-02T08:00:00Z,"x, ""y""",model-a,500,$0.05\r\n');
+  writeFileSync(b, "Modell;Verbrauch\nmodel-a;7\nmodel-c;9\n");
+  const first = (await summarize({ table: { file: a, model: "Model", usage: "Total Tokens", cost: "Cost", date: "Date" } }));
+  assert.deepEqual(first.sources, [], "a table alone reads no tool records");
+  assert.deepEqual([first.table.rows, first.table.first, first.table.last], [3, "2026-12-01", "2026-12-03"]);
+  assert.deepEqual(first.table.models, [{ model: "model-a", rows: 2, usage: 1500, rowsWithoutUsage: 0, cost: 0.15, rowsWithoutCost: 0 }, { model: "model-b", rows: 1, usage: 50, rowsWithoutUsage: 0, cost: 0, rowsWithoutCost: 1 }]);
+  assert.deepEqual((await summarize({ table: { file: b, model: "Modell", usage: "Verbrauch" } })).table.models.map((m) => [m.model, m.usage]), [["model-c", 9], ["model-a", 7]]);
+  // Decimal commas: what the cost column shows also settles 1.234 in the usage column.
+  const numbers = async (name, text, cost) => {
+    writeFileSync(join(dir, name), text);
+    const { table } = await summarize({ table: { file: join(dir, name), model: "m", usage: "u", ...(cost ? { cost: "c" } : {}) } });
+    return [table.decimalMark, table.unclearNumbers, table.models[0].usage, table.models[0].rowsWithoutUsage, table.models[0].cost];
+  };
+  assert.deepEqual(await numbers("c.csv", "m;u;c\na;1.234;0,10\na;2.000;1,50 €\n", true), [",", 0, 3234, 0, 1.6]);
+  assert.deepEqual(await numbers("d.csv", "m;u\na;1.234.567\na;1.234,5\n"), [",", 0, 1235801.5, 0, undefined]);
+  assert.deepEqual(await numbers("e.csv", 'm,u\na,"1,234"\na,"2,000"\n'), [".", 0, 3234, 0, undefined]);
+  assert.deepEqual(await numbers("f.csv", "m;u\na;1.234\na;7\n"), [null, 1, 7, 1, undefined], "nothing in the table says what 1.234 means");
+  assert.deepEqual(await numbers("g.csv", "m;u;c\na;1.234;0,10\na;5;0.20\n", true), [null, 1, 5, 1, 0.3], "a table with both marks");
+  await assert.rejects(summarize({ table: { file: b, model: "Model", usage: "Verbrauch" } }), /No column "Model".*Modell, Verbrauch/);
+});
+
+function chatSamples() {
+  const dir = newDir();
+  const node = (role, text, model) => ({ message: { author: { role }, create_time: 1, content: { parts: [text] }, metadata: model ? { model_slug: model } : {} } });
+  mkdirSync(join(dir, "chatgpt"));
+  writeFileSync(join(dir, "chatgpt", "conversations.json"), JSON.stringify([
+    { id: "1", title: `Trip plan ${secret}`, create_time: at(0) / 1000, mapping: { a: node("user", secret), b: node("assistant", "x", "model-a"), c: node("assistant", "x", "model-b") } },
+    { id: "2", title: "", create_time: Date.parse("2026-11-05T00:00:00Z") / 1000, mapping: { r: { message: null }, a: node("user", "Untitled request"), b: node("assistant", "x", "model-a") } },
+  ]));
+  writeFileSync(join(dir, "chatgpt", "user.json"), JSON.stringify({ email: secret }));
+  mkdirSync(join(dir, "claude"));
+  writeFileSync(join(dir, "claude", "conversations.json"), JSON.stringify([{ uuid: "1", name: "Letter", created_at: isoAt(0), chat_messages: [{ sender: "human", text: secret }] }]));
+  mkdirSync(join(dir, "gemini"));
+  const record = (link, minute, extra) => ({ header: "Gemini Apps", titleUrl: link ? `https://gemini.google.com/app/${link}` : undefined, time: isoAt(minute), products: ["Gemini Apps"], ...extra });
+  writeFileSync(join(dir, "gemini", "MyActivity.json"), JSON.stringify([record("c/z1", 5, { title: "Used Gemini Apps", details: [{ name: "Request", value: "later" }] }), record("c/z1", 1, { title: "Used Gemini Apps", details: [{ name: "Request", value: "Recipe ideas" }] }), record(null, 2, { title: "Prompted Convert units" })]));
+  return dir;
+}
+
+test("AU7: --chats counts the three exports; titles appear only with --titles, for chats and for coding tools", async () => {
+  const chats = chatSamples();
+  const plain = await summarize({ chats });
+  const by = Object.fromEntries(plain.chats.sources.map((x) => [x.client, x]));
+  assert.deepEqual([by["chatgpt-export"].conversations, by["claude-export"].conversations, by["gemini-export"].conversations], [2, 1, 2]);
+  assert.deepEqual([by["gemini-export"].requests, by["gemini-export"].withoutConversationLink], [3, 1]);
+  assert.deepEqual(by["chatgpt-export"].models, [{ model: "model-a", conversations: 2, answers: 2 }, { model: "model-b", conversations: 1, answers: 1 }]);
+  assert.deepEqual(by["chatgpt-export"].months, [{ month: "2026-11", conversations: 1 }, { month: "2026-12", conversations: 1 }]);
+  assert.deepEqual([plain.chats.filesRead, plain.chats.filesNotRead], [3, 1]);
+  assert.equal(plain.titles, undefined);
+  for (const t of ["Trip plan", "Letter", "Recipe", "Convert", "Untitled", "ACME"]) assert.ok(!JSON.stringify(plain).includes(t), `${t} without --titles`);
+  const titled = (await summarize({ chats, titles: true })).titles;
+  assert.deepEqual([titled.conversations, titled.listed], [5, 5]);
+  assert.deepEqual(titled.list.map((t) => t.title.slice(0, 16)).sort(), ["Convert units", "Letter", "Recipe ideas", "Trip plan ACME-S", "Untitled request"]);
+  // Coding tools: every conversation has its title, models and tokens.
+  const dirs = moreSamples(loadSqlite());
+  const tools = (await summarize({ only: Object.keys(dirs), dirs, titles: true, now: sampleNow })).titles;
+  assert.equal(tools.listed, Object.keys(dirs).length + 1);
+  for (const t of tools.list) assert.ok(t.title && t.title.length <= 100 && t.models.length > 0 && t.tokens > 0, JSON.stringify(t));
+  // More than 200 conversations: 200 at even intervals, the same ones every time.
+  const many = newDir();
+  writeFileSync(join(many, "conversations.json"), JSON.stringify(Array.from({ length: 450 }, (_, i) => ({ uuid: String(i), name: `Title ${i}`, created_at: isoAt(i), chat_messages: [] }))));
+  const list = (await summarize({ chats: many, titles: true })).titles;
+  assert.deepEqual([list.conversations, list.listed, list.list[0].title, list.list[199].title], [450, 200, "Title 0", "Title 447"]);
+});
+
+test("AU8: arguments, paths and secrets in the further records do not reach the summary; it starts no other program", async () => {
+  const dirs = moreSamples(loadSqlite());
+  const s = await summarize({ only: Object.keys(dirs), dirs, now: sampleNow, days: 30 });
+  const text = JSON.stringify({ ...s, sources: [] });
+  for (const p of ["ACME", "hunter2", "/Users/x", "Fix the login"]) assert.ok(!text.includes(p), `summary contains ${p}`);
+  for (const file of [script, moreRecords]) assert.doesNotMatch(read(file), /child_process|worker_threads|node:(net|http|https|dns|tls)/);
+  await assert.rejects(summarize({ only: ["unknown-tool"] }), /Unknown tool: unknown-tool\. Known: claude-code/);
+});
+
+test("AU9: the third-party command is the fixed one", () => {
+  const text = read(skill);
+  const lines = text.split("\n").filter((l) => /\btokscale\b/.test(l)).map((l) => l.trim());
+  assert.deepEqual(lines, ["npx tokscale@4.27.2 models --json --offline --group-by client,session,model"]);
+  assert.doesNotMatch(text, /tokscale\S* (login|submit|sync)/);
+  assert.match(text, /only if the user agrees, separately, to run a third-party program/);
 });
