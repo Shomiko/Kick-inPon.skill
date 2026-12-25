@@ -102,14 +102,16 @@ Every other situation (claude.ai and the Claude desktop app, a session that can 
   https://kickinpon.com/api/agent/v1/find_for_task?task=read+PDF&count=5
   https://kickinpon.com/api/agent/v1/get_item?slug=act
   https://kickinpon.com/llms.txt
-- You want the skills kickinpon or kickinpon-audit. With npx and access to github.com, run the command. Without either, the same files are served here: read SKILL.md at the address below, or download the tar.gz archive named in the skills index and unpack it into a folder with the skill's name inside your skills folder.
+- You want the skills kickinpon, kickinpon-audit or kickinpon-process-review. With npx and access to github.com, run the command. Without either, the same files are served here: read SKILL.md at the address below, or download the tar.gz archive named in the skills index and unpack it into a folder with the skill's name inside your skills folder.
   https://kickinpon.com/.well-known/agent-skills/kickinpon/SKILL.md
   https://kickinpon.com/.well-known/agent-skills/kickinpon-audit/SKILL.md
+  https://kickinpon.com/.well-known/agent-skills/kickinpon-process-review/SKILL.md
   https://kickinpon.com/.well-known/agent-skills/index.json
   npx skills add Shomiko/Kick-inPon.skill
 - Your user wants a skill inside claude.ai or the Claude desktop app. You cannot upload a skill yourself. Ask your user to download the ZIP and upload it under Customize > Skills; the ZIP has the skill's folder at its top level.
   https://kickinpon.com/.well-known/agent-skills/kickinpon.zip
   https://kickinpon.com/.well-known/agent-skills/kickinpon-audit.zip
+  https://kickinpon.com/.well-known/agent-skills/kickinpon-process-review.zip
 - You call from Python's built-in urllib. Send your own User-Agent header (for example my-agent/1.0). Cloudflare, in front of this site, answers the default Python-urllib User-Agent with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
   https://kickinpon.com/api/agent/v1/describe
 - Your sandbox reaches only listed hosts and refuses kickinpon.com. Everything here is on the one host kickinpon.com, HTTPS on port 443. Ask your user to allow that host. If you have a web fetch tool that runs outside the sandbox, use the GET line above meanwhile.
