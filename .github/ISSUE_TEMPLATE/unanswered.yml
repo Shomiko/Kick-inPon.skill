@@ -1,0 +1,30 @@
+name: The review did not answer my question
+description: You ran the AI use review and it left your question open.
+title: "Not answered: "
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Do not write names, companies, amounts or chat text. Describe the kind of work only."
+  - type: textarea
+    id: question
+    attributes:
+      label: What did you want to know?
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: What did the review say instead, or where did it stop?
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Which agent or chat app ran the review?
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Which AI tools do you use, and for what kind of work?
+      placeholder: "Example: a coding agent for a web shop, a chat app for letters"

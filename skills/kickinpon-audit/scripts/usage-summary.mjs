@@ -1,20 +1,27 @@
 #!/usr/bin/env node
 // Local usage summary for the kickinpon-audit skill.
-// Reads the session logs that coding agents keep on this machine (Claude Code, Codex) and prints counts as JSON.
+// Reads the records that coding agents keep on this machine and prints counts as JSON. more-records.mjs, next to this file,
+// holds the readers for the tools other than Claude Code and Codex, for usage tables and for chat exports.
 // It only reads local files and writes local output: it has no network code, and it never copies command
-// arguments, file paths, script names, file contents or tool output into the summary (program names on the PATH are kept). User prompts are included only with --prompts.
-// Node 18+, no dependencies.
+// arguments, file paths, script names, file contents or tool output into the summary (program names on the PATH are kept). User prompts are included only with --prompts, and conversation titles only with --titles.
+// Node 18+ (22.13+ for the tools that keep a database), no dependencies.
 //
-// The summary format is kickinpon-usage-summary/2: it adds per-conversation counts and, with --prompts, a fixed sample of 20 requests.
-// Usage: node usage-summary.mjs [--days 30] [--prompts] [--schema] [--out FILE] [--claude-dir DIR] [--codex-dir DIR]
+// The summary format is kickinpon-usage-summary/3: it adds more tools, the models of each conversation, --table, --chats and --titles.
+// Usage: node usage-summary.mjs [--days 30] [--only NAME,NAME] [--titles] [--prompts] [--schema] [--out FILE] [--dir NAME=DIR]
+//        node usage-summary.mjs --table FILE --model-column NAME --usage-column NAME [--cost-column NAME] [--date-column NAME]
+//        node usage-summary.mjs --chats FILE_OR_FOLDER [--titles]
+// --only reads just the named tools. With --table or --chats and no --only, no tool records are read.
 // --schema adds the structure of the log lines (key names and value types, never values), for fixing the script when a log format changes.
 import { createReadStream, existsSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { defaultDirs, loadSqlite, readChats, readTable, recordFormats } from "./more-records.mjs";
 
-export const FORMAT = "kickinpon-usage-summary/2";
+export const FORMAT = "kickinpon-usage-summary/3";
+const TITLE_CHARS = 100;
+const TITLE_LIMIT = 200;
 const PROMPT_CHARS = 300;
 const PROMPT_LIMIT = 300;
 const SAMPLE_SIZE = 20;
@@ -133,8 +140,9 @@ function noteSchema(state, o) {
   state.schema.set(kind, e);
 }
 
-function newState(client, dir) {
-  return { client, dir, found: existsSync(dir), files: 0, linesRead: 0, linesSkipped: 0, sessions: new Set(), models: new Map(), tools: new Map(), commands: new Map(), prompts: [], promptCount: 0, first: null, last: null, callTool: new Map(), conversations: new Map() };
+function newState(client, dirs, tested) {
+  const found = dirs.filter((d) => existsSync(d));
+  return { client, dir: found.length > 1 ? found : found[0] ?? dirs[0], dirs: found, tested, notRead: null, found: found.length > 0, files: 0, linesRead: 0, linesSkipped: 0, sessions: new Set(), models: new Map(), tools: new Map(), commands: new Map(), prompts: [], promptCount: 0, first: null, last: null, callTool: new Map(), conversations: new Map() };
 }
 
 function seen(state, ts) {
@@ -171,15 +179,20 @@ function addCommandLine(state, session, line) {
 
 function conversation(state, session) {
   let c = state.conversations.get(session);
-  if (!c) { c = { turns: 0, tokens: 0, prompts: 0, promptChars: [] }; state.conversations.set(session, c); }
+  if (!c) { c = { turns: 0, tokens: 0, prompts: 0, promptChars: [], models: new Map(), at: null, title: null, firstPrompt: null }; state.conversations.set(session, c); }
   return c;
 }
+
+const noteTime = (c, ts) => { if (ts && (!c.at || ts < c.at)) c.at = ts; };
 
 function addTokens(state, model, add, session) {
   if (session !== undefined) {
     const c = conversation(state, session);
     c.turns += add.turns ?? 0;
-    for (const k of ["input", "output", "cacheRead", "cacheWrite"]) c.tokens += add[k] ?? 0;
+    let sum = 0;
+    for (const k of ["input", "output", "cacheRead", "cacheWrite"]) sum += add[k] ?? 0;
+    c.tokens += sum;
+    c.models.set(model, (c.models.get(model) ?? 0) + sum);
   }
   const m = state.models.get(model) ?? { turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
   m.turns += add.turns ?? 0;
@@ -195,6 +208,8 @@ function addPrompt(state, session, ts, text, withPrompts) {
   const c = conversation(state, session);
   c.prompts++;
   c.promptChars.push(t.length);
+  c.firstPrompt ??= t.slice(0, TITLE_CHARS);
+  noteTime(c, ts);
   if (withPrompts) state.prompts.push({ client: state.client, session, at: ts ?? null, text: t.slice(0, PROMPT_CHARS) });
 }
 
@@ -211,7 +226,7 @@ async function eachLine(path, fn, state) {
 }
 
 async function readClaude(state, cutoff, withPrompts) {
-  for (const file of walk(state.dir)) {
+  for (const file of state.dirs.flatMap((d) => [...walk(d)])) {
     if (file.mtimeMs < cutoff) continue;
     state.files++;
     const usageById = new Map();
@@ -259,23 +274,33 @@ function codexCommand(args) {
 }
 
 async function readCodex(state, cutoff, withPrompts) {
-  for (const file of walk(state.dir)) {
+  for (const file of state.dirs.flatMap((d) => [...walk(d)])) {
     if (file.mtimeMs < cutoff) continue;
     state.files++;
     const session = basename(file.path, ".jsonl");
     let model = "unknown";
-    let total = null;
-    let turns = 0;
+    let before = { input: 0, output: 0, cacheRead: 0 };
     let active = false;
     await eachLine(file.path, (o) => {
       const ts = o.timestamp;
-      if (ts && Date.parse(ts) < cutoff) return;
+      const old = ts && Date.parse(ts) < cutoff;
       const p = o.payload ?? {};
+      if (o.type === "event_msg" && p.type === "token_count" && p.info?.total_token_usage) {
+        // Codex reports running totals for the session: each change belongs to the model in use at that moment.
+        const t = p.info.total_token_usage;
+        const cached = t.cached_input_tokens ?? 0;
+        const now = { input: Math.max(0, (t.input_tokens ?? 0) - cached), output: t.output_tokens ?? 0, cacheRead: cached };
+        // A total that went down means the count started again.
+        const restarted = Object.keys(now).some((k) => now[k] < before[k]);
+        const add = Object.fromEntries(Object.keys(now).map((k) => [k, restarted ? now[k] : now[k] - before[k]]));
+        before = now;
+        if (!old && add.input + add.output + add.cacheRead > 0) addTokens(state, model, { turns: 1, ...add }, session);
+        return;
+      }
+      if (old && o.type !== "turn_context") return;
       if (o.type === "turn_context") { if (p.model) model = String(p.model); return; }
       if (o.type === "event_msg") {
         if (p.type === "user_message") { active = true; seen(state, ts); addPrompt(state, session, ts, p.message, withPrompts); }
-        // Codex reports running totals for the session: keep the latest.
-        if (p.type === "token_count" && p.info?.total_token_usage) { total = p.info.total_token_usage; turns++; }
         return;
       }
       if (o.type !== "response_item") return;
@@ -293,11 +318,41 @@ async function readCodex(state, cutoff, withPrompts) {
       }
     }, state);
     if (active) state.sessions.add(session);
-    if (total) {
-      const cached = total.cached_input_tokens ?? 0;
-      addTokens(state, model, { turns, input: Math.max(0, (total.input_tokens ?? 0) - cached), output: total.output_tokens ?? 0, cacheRead: cached }, session);
-    }
   }
+}
+
+const iso = (ms) => (ms === null || ms === undefined ? null : new Date(ms).toISOString());
+
+/** What a reader in more-records.mjs may write to: counts, prompts and titles, never paths or contents. */
+function sinkOf(state, withPrompts) {
+  return {
+    file: () => { state.files++; },
+    skipped: () => { state.linesSkipped++; },
+    notRead: (reason) => { state.notRead = reason; },
+    title: (session, text) => { if (typeof text === "string" && text.trim()) conversation(state, session).title = text.trim().slice(0, TITLE_CHARS); },
+    prompt: (session, ms, text) => { state.sessions.add(session); seen(state, iso(ms)); addPrompt(state, session, iso(ms), text, withPrompts); },
+    answer: (session, ms, model, tokens) => {
+      if (!(tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite > 0)) return;
+      state.linesRead++;
+      state.sessions.add(session);
+      seen(state, iso(ms));
+      addTokens(state, model, { turns: 1, ...tokens }, session);
+      noteTime(conversation(state, session), iso(ms));
+    },
+  };
+}
+
+const byAmount = (map, name) => [...map].map(([model, n]) => ({ model, [name]: n })).sort((a, b) => b[name] - a[name] || a.model.localeCompare(b.model));
+
+/** Titles of conversations, at most TITLE_LIMIT, evenly spaced in time order: the same records give the same list. */
+function titleList(states, chats) {
+  const all = [
+    ...states.flatMap((s) => [...s.conversations.values()].filter((c) => c.turns > 0 || c.prompts > 0).map((c) => ({ client: s.client, at: c.at, title: c.title ?? c.firstPrompt, tokens: c.tokens, models: byAmount(c.models, "tokens") }))),
+    ...chats.map((c) => ({ client: c.client, at: iso(c.at), title: (c.title?.trim() || c.text?.trim() || "").slice(0, TITLE_CHARS) || null, tokens: null, models: byAmount(c.models, "answers") })),
+  ];
+  const titled = all.filter((c) => c.title).sort((a, b) => String(a.at).localeCompare(String(b.at)) || a.client.localeCompare(b.client) || a.title.localeCompare(b.title));
+  const picks = titled.length <= TITLE_LIMIT ? titled : Array.from({ length: TITLE_LIMIT }, (_, i) => titled[Math.floor((i * titled.length) / TITLE_LIMIT)]);
+  return { conversations: all.length, withoutTitle: all.length - titled.length, listed: picks.length, list: picks.map((c) => ({ ...c, at: c.at?.slice(0, 10) ?? null })) };
 }
 
 const middleAndMax = (values) => {
@@ -317,7 +372,7 @@ function conversationCounts(states) {
     tokens: middleAndMax(all.map((c) => c.tokens)),
     promptsPerConversation: middleAndMax(all.map((c) => c.prompts)),
     promptChars: middleAndMax(all.flatMap((c) => c.promptChars)),
-    longest: longest.map((c) => ({ client: c.client, turns: c.turns, tokens: c.tokens, prompts: c.prompts })),
+    longest: longest.map((c) => ({ client: c.client, turns: c.turns, tokens: c.tokens, prompts: c.prompts, models: byAmount(c.models, "tokens") })),
   };
 }
 
@@ -335,25 +390,43 @@ function promptSample(all) {
 
 const byCalls = (a, b) => b.calls - a.calls || (a.tool ?? a.shape).localeCompare(b.tool ?? b.shape);
 
-export async function summarize({ claudeDir, codexDir, days = 30, prompts = false, schema = false, now = Date.now() } = {}) {
+/** Every tool whose records can be read, by the name used with --only and --dir. */
+export const clients = ["claude-code", "codex", ...recordFormats.map((f) => f.client)];
+
+export async function summarize({ claudeDir, codexDir, dirs = {}, only, table, chats, titles = false, days = 30, prompts = false, schema = false, now = Date.now(), sqlite = loadSqlite } = {}) {
   const cutoff = now - days * 86400000;
-  const claude = newState("claude-code", claudeDir ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects"));
-  const codex = newState("codex", codexDir ?? join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions"));
-  if (schema) { claude.schema = new Map(); codex.schema = new Map(); }
-  await readClaude(claude, cutoff, prompts);
-  await readCodex(codex, cutoff, prompts);
-  const states = [claude, codex];
+  const wanted = only ?? (table || chats ? [] : clients);
+  for (const name of [...wanted, ...Object.keys(dirs)]) if (!clients.includes(name)) throw new Error(`Unknown tool: ${name}. Known: ${clients.join(", ")}`);
+  const states = [];
+  const start = (client, defaults, tested) => {
+    const state = newState(client, dirs[client] ? [dirs[client]] : defaults, tested);
+    if (schema) state.schema = new Map();
+    states.push(state);
+    return state;
+  };
+  if (wanted.includes("claude-code")) await readClaude(start("claude-code", [claudeDir ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects")], "real records"), cutoff, prompts);
+  if (wanted.includes("codex")) await readCodex(start("codex", [codexDir ?? join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions")], "real records"), cutoff, prompts);
+  for (const f of recordFormats.filter((x) => wanted.includes(x.client))) {
+    const state = start(f.client, defaultDirs(f), f.tested);
+    for (const dir of state.dirs) {
+      try { f.read(dir, sinkOf(state, prompts), { cutoff, sqlite }); } catch { state.notRead = "the records could not be read, or only in part: their format may have changed"; }
+    }
+  }
+  const exported = chats ? readChats(chats) : null;
   const out = {
     format: FORMAT,
     generatedAt: new Date(now).toISOString(),
     days,
-    note: "Counts read from local session logs. Command shapes keep the name of a program found on the PATH (and a subcommand from a fixed list for well-known tools); a program given by path or a script file is counted as (script). Arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record. conversations counts each session once: turns (model answers), tokens (input, output and cache tokens added together), prompts (the user's requests) and promptChars (their length in characters); longest lists the largest by tokens.",
-    sources: states.map((s) => ({ client: s.client, dir: s.dir, found: s.found, files: s.files, sessions: s.sessions.size, userPrompts: s.promptCount, linesRead: s.linesRead, linesSkipped: s.linesSkipped, first: s.first, last: s.last })),
+    note: "Counts read from local session logs. Command shapes keep the name of a program found on the PATH (and a subcommand from a fixed list for well-known tools); a program given by path or a script file is counted as (script). Arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record. conversations counts each session once: turns (model answers), tokens (input, output and cache tokens added together), prompts (the user's requests) and promptChars (their length in characters); longest lists the largest by tokens, with the tokens of each model. tools and commands are counted for Claude Code and Codex only. tested says whether the reader of a source was tried on real records or on made-up samples only; notRead says why a record that exists was not read.",
+    sources: states.map((s) => ({ client: s.client, dir: s.dir, found: s.found, tested: s.tested, notRead: s.notRead, files: s.files, sessions: s.sessions.size, userPrompts: s.promptCount, linesRead: s.linesRead, linesSkipped: s.linesSkipped, first: s.first, last: s.last })),
     models: states.flatMap((s) => [...s.models].map(([model, m]) => ({ client: s.client, model, ...m }))),
     tools: states.flatMap((s) => [...s.tools].map(([tool, t]) => ({ client: s.client, tool, calls: t.calls, sessions: t.sessions.size, resultChars: t.resultChars })).sort(byCalls)),
     conversations: conversationCounts(states),
     commands: states.flatMap((s) => [...s.commands].map(([shape, c]) => ({ client: s.client, shape, calls: c.calls, sessions: c.sessions.size, distinctLines: c.lines.size })).sort(byCalls)),
   };
+  if (table) out.table = readTable(table.file, table);
+  if (exported) out.chats = exported.summary;
+  if (titles) out.titles = titleList(states, exported?.conversations ?? []);
   if (schema) {
     out.schema = states.flatMap((s) => [...s.schema].map(([kind, e]) => ({ client: s.client, kind, lines: e.lines, shapes: [...e.shapes].map(([text, lines]) => ({ lines, shape: JSON.parse(text) })) })));
   }
@@ -368,16 +441,28 @@ export async function summarize({ claudeDir, codexDir, days = 30, prompts = fals
 
 function parseArgs(argv) {
   const opts = {};
+  const table = {};
+  const value = (name, i) => { if (argv[i] === undefined) throw new Error(name + " needs a value"); return argv[i]; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--prompts") opts.prompts = true;
     else if (a === "--schema") opts.schema = true;
+    else if (a === "--titles") opts.titles = true;
+    else if (a === "--only") opts.only = value(a, ++i).split(",").map((x) => x.trim()).filter(Boolean);
+    else if (a === "--dir") { const [, name, dir] = /^([^=]+)=(.+)$/.exec(value(a, ++i)) ?? []; if (!name) throw new Error("--dir needs NAME=DIR"); opts.dirs = { ...opts.dirs, [name]: dir }; }
+    else if (a === "--chats") opts.chats = value(a, ++i);
+    else if (a === "--table") table.file = value(a, ++i);
+    else if (a === "--model-column") table.model = value(a, ++i);
+    else if (a === "--usage-column") table.usage = value(a, ++i);
+    else if (a === "--cost-column") table.cost = value(a, ++i);
+    else if (a === "--date-column") table.date = value(a, ++i);
     else if (a === "--days") opts.days = Number(argv[++i]);
     else if (a === "--out") opts.out = argv[++i];
     else if (a === "--claude-dir") opts.claudeDir = argv[++i];
     else if (a === "--codex-dir") opts.codexDir = argv[++i];
     else throw new Error("Unknown option: " + a);
   }
+  if (table.file) opts.table = table;
   if (opts.days !== undefined && !(opts.days > 0)) throw new Error("--days needs a positive number");
   return opts;
 }

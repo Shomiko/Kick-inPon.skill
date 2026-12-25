@@ -38,7 +38,9 @@ jobs:
           npx -y skills@1.10.1 add ./ --list 2>&1 | tee skills-list.txt
           grep -q kickinpon skills-list.txt
 
+  # A pull request from a fork may change the skill, which then differs from the site; the comparison runs everywhere else.
   live:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
