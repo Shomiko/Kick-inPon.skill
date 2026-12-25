@@ -103,7 +103,7 @@ State in the report, for each tool, whether its records were read, were looked f
 
 Break each recurring task into steps and mark each **deterministic** (the same input always gives the same output: parse, convert, rename, validate, diff, count, fetch, format, run a fixed sequence of commands) or **judgement** (decide, explain, write, design). Add repetition the evidence shows: a command shape with many calls and few distinct lines, a tool with a large `resultChars`. Show the list to the user and let them correct it; this is also when they see exactly which sentences will be sent.
 
-For each deterministic step, call `find_for_task` with the generic sentence as `task`, in English (POST, no key). Use the `kickinpon` skill from this repository if it is installed; otherwise:
+For each deterministic step, call `find_for_task` with the generic sentence as `task`, in English (POST, no key). Use the `kickinpon-library` skill from this repository if it is installed; otherwise:
 
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
@@ -150,7 +150,7 @@ Write `kickinpon-audit-report.md` on the user's machine (or the same text in the
 9. **How to measure a change**: compare the same thing before and after, over periods of the same length: the bill or plan usage the user sees, or the script's `models`, `tools` and `commands`. An estimate is not a measurement; this comparison gives the user the real figure. To see whether another model does a kind of work well enough: take one piece of that work, give the same input to both models, once each, and write down three things: what it cost, whether it was finished, and how many rounds of correction it took. The user decides from that; the review ends here.
 10. **What was sent**: the exact sentences sent to Kickinpon to search.
 
-Install nothing during the review. If the user picks an entry, take and install it the way the `kickinpon` skill describes, asking first. The summary and the report stay on the user's machine; do not add them to a repository unless the user asks.
+Install nothing during the review. If the user picks an entry, take and install it the way the `kickinpon-library` skill describes, asking first. The summary and the report stay on the user's machine; do not add them to a repository unless the user asks.
 
 ## Step 5: Give the user the report
 
