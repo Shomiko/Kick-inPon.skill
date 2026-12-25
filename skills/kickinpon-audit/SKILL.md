@@ -152,4 +152,10 @@ Install nothing during the review. If the user picks an entry, take and install 
 
 ## Step 5: Give the user the report
 
-The report belongs to the user. Kickinpon does not collect it: do not send it, or any part of it, to Kickinpon. The review ends here.
+The report belongs to the user. Kickinpon does not collect it: do not send it, or any part of it, to Kickinpon.
+
+After the report, give the user this text once, in their language:
+
+"Kickinpon has a page with two questions: would you share a report like this with Kickinpon later, and do you want someone to help you with the problem? You answer with a click. The page does not ask for your report. https://kickinpon.com/feedback?from=audit"
+
+The user decides whether to open it. Do not open the page or click for them, and do not wait for an answer. If no user is present, put the text at the end of the report. The review ends here.
