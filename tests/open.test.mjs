@@ -30,6 +30,21 @@ test("AU10, AU3: the three sample reports say they are made up; the first page i
   }
 });
 
+test("AV9: in the sample reports a paid tool gets its facts without advice to cancel, the largest share comes first, and a small program has a message to send", () => {
+  for (const file of samples) {
+    const text = read(`examples/${file}`);
+    const suggestions = text.slice(text.indexOf("\n## 6. Suggestions"), text.indexOf("\n## 8.") > 0 ? text.indexOf("\n## 8.") : text.indexOf("\n## 9."));
+    assert.ok(suggestions.length > 0, file);
+    assert.doesNotMatch(text, /should cancel|needs? someone who can write/i, file);
+    assert.match(suggestions, /> Write a small program for this step: .+ The input is .+ The output is .+ Test it on one real example/, file);
+    assert.ok(suggestions.includes("To check it:"), file);
+    const shares = [...suggestions.matchAll(/^- \*\*.*?(\d+)%/gm)].map((m) => Number(m[1]));
+    assert.deepEqual(shares, [...shares].sort((x, y) => y - x), file);
+    // A paid subscription: cost, use, renewal and where to change the plan stand side by side.
+    if ((text.match(/subscription, /g) ?? []).length > 0) assert.match(suggestions, /\| Cost \| Used[^|]* \| Renews \| Where the plan is changed or cancelled \|/, file);
+  }
+});
+
 test("AU10: the README has no outdated price line, names both skills for a manual install and says how to take part", () => {
   const text = read("README.md");
   assert.doesNotMatch(text, /no public price comparison/i);
