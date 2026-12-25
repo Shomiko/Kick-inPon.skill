@@ -1,0 +1,36 @@
+name: The script cannot read my records
+description: The usage script found nothing, or its numbers differ from what the tool shows.
+title: "Records: "
+body:
+  - type: markdown
+    attributes:
+      value: "**This is public.** Do not write names, companies, amounts or chat text, and do not attach the records or the script's output file."
+  - type: input
+    id: tool
+    attributes:
+      label: Tool and version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Node version
+      placeholder: "Example: macOS, Node 22.20"
+    validations:
+      required: true
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What went wrong?
+      options:
+        - The script does not know this tool
+        - The script found no records
+        - The numbers differ from the tool's own usage page
+        - The script stopped with an error
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: "The error text or the notRead line, with your user name and folder names removed. If you know where the tool keeps its records, the kind of file and its key names help; values do not."

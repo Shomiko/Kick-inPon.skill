@@ -35,7 +35,7 @@ The site never picks for you and uses no AI to retrieve or rank: same input, sam
 
 ## AI use review
 
-The skill `kickinpon-audit` guides an AI use review (also called a usage audit). Your own agent does the review; the skill guides it. It first takes an inventory from you: what you do, every AI tool and service in your workflow (paid and free) and how each is paid. It then breaks your recurring work into steps, marks the ones a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what you use and pay, what exists for each step, and where a small program would fit. A local script can add counts from Claude Code and Codex session logs as supporting evidence: tokens, tool calls, repeated commands, and how long each conversation ran. If you agree, your agent also reads a fixed sample of 20 of your requests and notes, for each, whether it states the goal, names the input, says what result is wanted, and was followed by a correction; that section of the report is marked as the agent's reading, not a measurement. The logs, the counts and your requests stay on your machine. The report states facts. Where your own figures allow, it may add an estimate of the share each suggested change would save, marked as an estimate with its calculation, and it says how to measure a change yourself. Kickinpon has no public price comparison yet. At the end the agent asks whether it may send Kickinpon the de-identified inventory and outcome; if you decline, nothing is sent. Ask your agent: "audit how I use AI".
+The skill `kickinpon-audit` guides an AI use review (also called a usage audit). Your own agent does the review; the skill guides it. It first takes an inventory from you: what you do, every AI tool and service in your workflow (paid and free) and how each is paid. It then breaks your recurring work into steps, marks the ones a program could do instead of the model, looks each one up on Kickinpon, and writes a report on your machine: what you use and pay, what exists for each step, and where a small program would fit. With your consent, a local script reads the records that your tools keep on your machine (Claude Code, Codex, Cline, Roo Code, Kilo Code, OpenCode, Gemini CLI, Copilot CLI) or a usage table you exported, and counts what each model used and how long the conversations ran. For any other tool, the agent goes by its usage page or your word, and the report says which. Without a command line, in a chat window, the review works from what you tell it. Counting and reading are two separate questions: only if you agree to the second does your agent read conversation titles, to see which work goes to which model, or a fixed sample of 20 of your requests, noting for each whether it states the goal, names the input, says what result is wanted, and was followed by a correction; that section of the report is marked as the agent's reading, not a measurement. The logs, the counts and your requests are not sent to Kickinpon; words your agent reads go to the model service behind it, like everything else it reads. The report states facts. Where your own figures allow, it may add an estimate of the share each suggested change would save, marked as an estimate with its calculation, and it says how to measure a change yourself. Prices come from dated records with a source link; Kickinpon does not compare them. At the end the agent asks whether it may send Kickinpon the de-identified inventory and outcome; if you decline, nothing is sent. Ask your agent: "audit how I use AI". Three made-up reports show the result: [`examples/`](examples/).
 
 ## Example
 
@@ -78,9 +78,9 @@ The agent then calls `get_item` with `slug=act` for every fact the site has, inc
 ## Install
 
 - **Any agent supported by the skills CLI** (Claude Code, Codex, Cursor and others): `npx skills add Shomiko/Kick-inPon.skill`
-- **Claude Code (manual)**: copy `skills/kickinpon/` to `~/.claude/skills/kickinpon/` (all projects) or `.claude/skills/kickinpon/` (one project).
-- **OpenAI Codex (manual)**: copy `skills/kickinpon/` to `~/.agents/skills/kickinpon/` or `.agents/skills/kickinpon/`.
-- **Cursor (manual)**: copy `skills/kickinpon/` to `.agents/skills/kickinpon/` (one project) or `~/.cursor/skills/kickinpon/` (all projects).
+- **Claude Code (manual)**: copy `skills/kickinpon/` and `skills/kickinpon-audit/` to `~/.claude/skills/` (all projects) or `.claude/skills/` (one project).
+- **OpenAI Codex (manual)**: copy `skills/kickinpon/` and `skills/kickinpon-audit/` to `~/.agents/skills/` or `.agents/skills/`.
+- **Cursor (manual)**: copy `skills/kickinpon/` and `skills/kickinpon-audit/` to `.agents/skills/` (one project) or `~/.cursor/skills/` (all projects).
 
 Every other situation (claude.ai and the Claude desktop app, a session that can only fetch with GET, Python's urllib, a sandbox with an allowlist), as the site states it:
 
@@ -130,11 +130,17 @@ The skill is the easiest start; agents can also reach Kickinpon directly:
 | Path | What |
 | --- | --- |
 | `skills/kickinpon/SKILL.md` | A copy of the skill (the original is on kickinpon.com): when to use Kickinpon, how to find by task, take a component, workflow, acceptance sheet or replacement note, and ask for help |
-| `skills/kickinpon-audit/` | The AI use review skill and its local script `scripts/usage-summary.mjs` |
+| `skills/kickinpon-audit/` | A copy of the AI use review skill: `SKILL.md`, its local script `scripts/usage-summary.mjs` with the readers in `scripts/more-records.mjs`, and `references/usage-records.md` (where tools show usage and keep records) |
+| `examples/` | Three made-up review reports |
+| `CONTRIBUTING.md` | How to take part |
 | `skills/kickinpon/references/` | `http.md` (curl for each step), `mcp.md` (connecting MCP clients) |
 | `tests/` | Checks: `npm test` (offline) and `npm run check:live` (against kickinpon.com, read-only) |
 | `scripts/sync-from-site.mjs` | Copies the skills, the snapshots and the marked README blocks from kickinpon.com; `.github/workflows/sync-from-site.yml` runs it every 6 hours |
 | `scripts/publish-registry.mjs` | Decides whether the site's `server.json` is due for the Official MCP Registry; `.github/workflows/publish-registry.yml` publishes it |
+
+## Take part
+
+The review is open source, and it gets better with tools and work we have not seen. Tell us [where a tool shows its usage](https://github.com/Shomiko/Kick-inPon.skill/issues/new?template=usage-page.yml), [what the review did not answer](https://github.com/Shomiko/Kick-inPon.skill/issues/new?template=unanswered.yml) or [which records it cannot read](https://github.com/Shomiko/Kick-inPon.skill/issues/new?template=unreadable-records.yml), or add a reader for another tool. This repository is public: leave out names, amounts, chat text and real records. How it works: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

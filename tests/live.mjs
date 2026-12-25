@@ -66,7 +66,7 @@ for (const call of gets) {
 //    copy needs a sync PR.
 const indexedSkills = {
   kickinpon: ["SKILL.md", "references/http.md", "references/mcp.md"],
-  "kickinpon-audit": ["SKILL.md", "scripts/usage-summary.mjs"],
+  "kickinpon-audit": ["SKILL.md", "references/usage-records.md", "scripts/more-records.mjs", "scripts/usage-summary.mjs"],
 };
 const origin = new URL(base).origin;
 const getBytes = async (url) => {
