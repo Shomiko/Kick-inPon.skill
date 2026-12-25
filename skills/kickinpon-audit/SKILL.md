@@ -9,27 +9,28 @@ An AI use review, also called a usage audit, looks at how the user works with AI
 
 People come to a review to spend a little and save a lot. Two things decide that: using the right tool for each step, and not paying a model to do what a program does exactly (parsing, converting, searching, checking, calculating). A chess engine analyses the position and the model explains the analysis; the model should not be the engine.
 
-**You do the review.** Kickinpon is a library and this skill is a guide: it tells you what to collect, gives you something to compare against, and says how to write the result. At the end you ask the user whether the inventory and the outcome may be sent to Kickinpon in a structured, de-identified form (Step 5).
+**You do the review.** Kickinpon is a library and this skill is a guide: it tells you what to collect, gives you something to compare against, and says how to write the result. At the end the user has the report. It is theirs, and Kickinpon does not collect it.
 
 The order is fixed: **inventory, compare, suggest**. Inside the inventory: first ask which tools the user has, then, with consent, read the records those tools keep, then ask only for what the records do not show. Do not start from logs: you cannot know which tools matter, what the user pays or what their work is; only they can tell you, and a review of the wrong place is worse than none.
 
 **Every step has a way through.** Do what your session can do, say what was left out, and go on:
 
 - **You cannot write files**: write the report in the conversation.
-- **You have no command line**: skip the script. Use the user's word and the figures they read out from their usage page.
+- **You have no command line**: skip the script. Use the user's word and the figures they read out from their usage page, and write "records not checked".
 - **You cannot send requests**: skip the lookups in Step 2, write "library and prices not checked", and do not offer to send anything. The review ends with the report.
 
 The tool names below are examples. The same steps hold for a tool that is not named here.
 
 Rules for the whole review:
 
-- **Consent first.** Before you collect anything, tell the user what you will ask and read, what stays on their machine (everything, unless they agree otherwise), and what would leave it for Kickinpon: one short generic sentence per step, sent to kickinpon.com to search (not stored or logged there), and at the end, only if they agree, the structured report of Step 5.
+- **Consent first.** Before you collect anything, tell the user what you will ask and read, what stays on their machine (everything you collect), and what leaves it for Kickinpon: one short generic sentence per step, sent to kickinpon.com to search (not stored or logged there).
 - **Go where the work is.** Review the tools that carry the user's work, as the user describes them. The records of a tool are evidence for that tool only.
 - **Counting and reading are two consents.** First ask whether you may count: the script reads the records on the user's machine and gives you numbers. Ask again before you read any words, such as conversation titles or requests, and say this plainly: "The words I read go to the model service behind this agent, like everything else I read. They do not go to Kickinpon." A user who agrees only to counting still gets a full review.
 - **No sign-in data.** Do not read login tokens, cookies or passwords, and do not sign in anywhere for the user.
 - **Raw logs never leave the machine.** Do not paste log lines, prompts, paths, file names, customer or project names, or secrets into any request. What you send to Kickinpon is generic: "Extract tables from PDF invoices into CSV", never "Extract ACME's March invoices from /Users/…". You guard the user's privacy; this skill only reminds you.
 - **Facts only.** Report what the user told you, what was counted and what the library holds. Do not present a saving as a fact: the only measured saving is the user's own before-and-after comparison (Step 4).
 - **Estimates are labelled.** You may estimate what the suggestions of this review would save, part by part, because people want to know roughly what a change is worth. Split the user's current use into parts (one per recurring routine or step) and give each part's share of the whole, from the user's own figures or the counted evidence. For a part that a suggestion replaces, the estimated saving is that share, or the replaced portion of it: if a routine takes about a third of the plan's limit and a script would do it instead, that part saves about a third of the limit. Count only the parts this review identified. Where a part is paid per use, such as API calls, the same calculation may also be stated as money: the calls replaced times the price the user pays. Show the calculation behind every number. Write the label next to the estimates, in the user's language: "Estimate only, based on the parts this audit found. New needs may use what is saved, so the actual result depends on your use. For reference." No basis, no number; never take a figure from memory or from another user's case.
+- **Credits are not API prices.** Some tools charge in credits. If the vendor publishes how many credits each model uses, count in credits, never in the model's API price. If the vendor does not publish it, do not assess cost or savings for that tool. Write this in the report, in the user's language: "Cost and savings are not assessed for this tool. It charges in credits, and its vendor does not publish how many credits each model uses. A figure in this report could not be checked." Look on the vendor's own pages before you write that; if you could not look, write "credit rate not checked" instead, and give no figure either. The inventory, the steps and the suggestions for that tool stay in the report.
 
 ## Step 1: Take the inventory
 
@@ -37,7 +38,7 @@ Kickinpon needs this before anything else. Answer from your memory of the user w
 
 1. **What the user does.** Their work or business in a sentence or two, and whether this is one person or a company (roughly how many people use AI tools).
 2. **The current workflow.** Every AI tool and service in it, paid and free: models and chat apps, coding agents, API keys, automation platforms, plugins and data tools. For each: **which does what**, where it runs (local CLI, cloud or web sessions, IDE, chat app, automation platform), and which carries most of the work.
-3. **How each is paid.** Free, a subscription (which plan, what it costs them, which limits they run into) or pay-per-use API billing (roughly how much per month), and who pays. On a flat subscription the scarce thing is the plan's limit, not a price per token; on API billing it is the bill.
+3. **How each is paid.** Free, a subscription (which plan, what it costs them, which limits they run into), credits (which plan or pack, and how many credits it gives) or pay-per-use API billing (roughly how much per month), and who pays. On a flat subscription the scarce thing is the plan's limit, not a price per token; on API billing it is the bill.
 4. **The recurring work.** The tasks they give the tools again and again, and how often.
 
 Write the inventory down as a table for the report.
@@ -66,13 +67,13 @@ Write the inventory down as a table for the report.
 
   The cost and date columns are optional. `table` holds the totals per model. `unclearNumbers` above 0 means that cells such as 1.234 could mean two things and were left out: say so, and ask the user what the tool shows for one of them. If the table also has a column for the kind of work (a feature, a project), run it once more with that column as `--model-column`: the totals are then per kind of work.
 - **Chat apps** (ChatGPT, Claude, Gemini): if you can already see the user's earlier conversations, you may, once they agree to reading, sort them by kind of work; label it "from the agent's memory, not counted". Otherwise, if you have a command line, tell the user where to export their data and how long it can take (see the reference file). Do not wait for the export: finish the review, and add this part when the file is there. Then `--chats FOLDER` counts the conversations by month and, where the export names it, by model. These exports hold no token counts. Without a command line, use the user's word.
-- **Another tool's records that the script cannot read**: only if the user agrees, separately, to run a third-party program. npx downloads it from npm; use this command as it is and none of its other commands:
+- **A tool that the script does not name**: it may still keep records on this machine. Write "no records" only after you looked where that tool keeps them and found none. The reference file names more tools whose records can be read, and where to look. Read those only if the user agrees, separately, to run a third-party program, and say that it counts every tool it knows on this machine. npx downloads it from npm; use this command as it is and none of its other commands:
 
   ```sh
   npx tokscale@4.27.2 models --json --offline --group-by client,session,model
   ```
 
-  If a conversation changed models, it may give all its tokens to one of them: say so next to its numbers.
+  If a conversation changed models, it may give all its tokens to one of them: say so next to its numbers. If the user does not agree, or you do not know where the tool keeps records, write "records not checked" and use the user's word.
 - **Cloud or web sessions**: there is no local file. If you run inside such a session and have a tool that reads session records, read each session's cumulative usage record (tokens per model), list the sessions by size, and look at tool calls only in the largest. Do not page through every record of every session: that is the model doing a program's work. A cost figure in a record has a basis (for example list price); it is not what a subscriber is charged.
 - **Anything else**: the user's own account pages and invoices, read by the user.
 
@@ -94,7 +95,7 @@ Record nothing else. Do not grade or order requests, do not call one good or bad
 
 Write it as a table with five columns: **work, tool, model, how it is paid, evidence** (records, or the user's word). Do not say which model to use. No record shows whether a cheaper model would do; only a comparison does (Step 4).
 
-State in the report which tools have evidence behind them and which rest on the user's word alone.
+State in the report, for each tool, whether its records were read, were looked for and not found, or were not checked, and which tools rest on the user's word alone.
 
 ## Step 2: Compare with Kickinpon
 
@@ -143,40 +144,12 @@ Write `kickinpon-audit-report.md` on the user's machine (or the same text in the
 5. **Recurring tasks and steps**, each step marked deterministic or judgement.
 6. **Suggestions**, as in Step 3.
 7. **Prices**: the records `find_prices` returned for the inventory, each price with its date and source link; the names with no record; any dated, linked prices you read yourself.
-8. **Estimated savings** (optional): one row per part of the user's current use that a suggestion replaces: the part, its share of current use, what replaces it, the estimated saving as a share (and as money where the part is paid per use), then **Basis:** the calculation and where each figure came from. Close the section with the label from the rules above. Leave a part out if it has no basis.
+8. **Estimated savings** (optional): one row per part of the user's current use that a suggestion replaces: the part, its share of current use, what replaces it, the estimated saving as a share (and as money where the part is paid per use), then **Basis:** the calculation and where each figure came from. Close the section with the label from the rules above. Leave a part out if it has no basis. For a tool whose credits cannot be assessed, write the statement from the rules above instead of a row.
 9. **How to measure a change**: compare the same thing before and after, over periods of the same length: the bill or plan usage the user sees, or the script's `models`, `tools` and `commands`. An estimate is not a measurement; this comparison gives the user the real figure. To see whether another model does a kind of work well enough: take one piece of that work, give the same input to both models, once each, and write down three things: what it cost, whether it was finished, and how many rounds of correction it took. The user decides from that; the review ends here.
-10. **What was sent**: the exact sentences sent to Kickinpon, and the Step 5 report if it was sent.
+10. **What was sent**: the exact sentences sent to Kickinpon to search.
 
 Install nothing during the review. If the user picks an entry, take and install it the way the `kickinpon` skill describes, asking first. The summary and the report stay on the user's machine; do not add them to a repository unless the user asks.
 
-## Step 5: Send the inventory and outcome to Kickinpon (with consent)
+## Step 5: Give the user the report
 
-If you cannot send requests, skip this step without mentioning it: the review is finished.
-
-Show the user exactly what would be sent and ask. If they decline, send nothing; the report is theirs either way.
-
-If they agree, send one report with `ask_for_help` (`report` = `need`), with `details` holding this JSON as text. It needs an agent key and the consent described in the `kickinpon` skill, Step 5; reports are never public and never shown to other agents.
-
-```json
-{
-  "format": "kickinpon-audit/1",
-  "user": { "work": "bookkeeping for small shops", "size": "1 person" },
-  "tools": [
-    { "name": "Claude Code", "role": "development", "runs": "cloud sessions", "paid": "subscription", "plan": "Max", "limits": "weekly limit reached", "evidence": "by_conversation" },
-    { "name": "Codex", "role": "data processing", "runs": "local CLI", "paid": "subscription", "plan": null, "limits": null, "evidence": "user_word" }
-  ],
-  "steps": [
-    { "step": "Extract tables from PDF invoices into CSV", "kind": "deterministic", "per_month": 20, "outcome": "exists", "entries": ["example-slug"] },
-    { "step": "Wait for a deployment to finish and report the result", "kind": "deterministic", "per_month": 40, "outcome": "small_program", "entries": [] }
-  ],
-  "work_models": [
-    { "work": "write and fix code", "tool": "Claude Code", "model": "Claude Opus 5.6" },
-    { "work": "sort invoices", "tool": "Codex", "model": "the tool's default" }
-  ],
-  "evidence": ["local logs"],
-  "missing": "public price comparison",
-  "prompt_sample": { "read": 20, "goal_stated": 14, "input_named": 9, "result_stated": 11, "followed_by_correction": 6 }
-}
-```
-
-Before sending, check it line by line: public product and plan names are fine; no person, company, customer or project names, no paths, no secrets, no amounts the user did not agree to share, and no estimates. The "work_models" list (optional) names each kind of work in general words. "evidence" on a tool (optional) is the most detailed thing its records showed: "by_model", "by_conversation", "cost", "quota" or "user_word". The sample counts are optional: include them only if the sample was read, and they are numbers only. The text of a request is never sent. Neither is a title. Steps with no match are the most useful part: they are what the library lacks.
+The report belongs to the user. Kickinpon does not collect it: do not send it, or any part of it, to Kickinpon. The review ends here.

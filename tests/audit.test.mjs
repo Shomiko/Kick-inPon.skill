@@ -21,7 +21,7 @@ test("A1: the audit skill states consent first, raw logs stay local, facts only,
   const text = read(skill);
   const description = Object.fromEntries(frontmatter(text)).description;
   for (const word of ["audit", "inventory", "find_for_task", "without consent"]) assert.ok(description.includes(word), `description lacks ${word}`);
-  for (const phrase of ["**Consent first.**", "**Go where the work is.**", "**Raw logs never leave the machine.**", "**Facts only.**", "**Estimates are labelled.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`", "`ask_for_help`"]) {
+  for (const phrase of ["**Consent first.**", "**Go where the work is.**", "**Raw logs never leave the machine.**", "**Facts only.**", "**Estimates are labelled.**", "scripts/usage-summary.mjs", "kickinpon-audit-report.md", "`find_for_task`", "`get_item`"]) {
     assert.ok(text.includes(phrase), `SKILL.md lacks ${phrase}`);
   }
   assert.ok(text.indexOf("**Consent first.**") < text.indexOf("## Step 1"), "consent comes before Step 1");
@@ -90,29 +90,21 @@ test("A3: --schema lists key names and value types only", async () => {
 test("A8: inventory first (what the user does, every tool, how each is paid), then compare, then suggest; logs are supporting evidence", () => {
   const text = read(skill);
   const at = (phrase) => { const i = text.indexOf(phrase); assert.ok(i >= 0, `SKILL.md lacks ${phrase}`); return i; };
-  const order = ["## Step 1: Take the inventory", "**What the user does.**", "**The current workflow.**", "paid and free", "**How each is paid.**", "**Supporting evidence (optional).**", "scripts/usage-summary.mjs --days", "## Step 2: Compare with Kickinpon", "## Step 3: Write the suggestions", "## Step 4: Write the report", "## Step 5: Send the inventory and outcome to Kickinpon (with consent)"];
+  const order = ["## Step 1: Take the inventory", "**What the user does.**", "**The current workflow.**", "paid and free", "**How each is paid.**", "**Supporting evidence (optional).**", "scripts/usage-summary.mjs --days", "## Step 2: Compare with Kickinpon", "## Step 3: Write the suggestions", "## Step 4: Write the report", "## Step 5: Give the user the report"];
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} must come before ${order[i]}`);
   assert.match(text, /\*\*You do the review\.\*\*/);
   assert.match(text, /does not (compare prices or plans|serve a comparison of public prices and plans yet)/);
   assert.match(text, /the review does not include building it/);
 });
 
-test("A9: the report sent back is one need report with the user's consent, in the format kickinpon-audit/1, and its example has no private data", () => {
+test("A9: the report stays with the user: no send step, no report format, no agent key", () => {
   const text = read(skill);
   const step5 = text.slice(text.indexOf("## Step 5"));
-  assert.match(step5, /If they decline, send nothing/);
-  const block = /```json\n([\s\S]*?)```/.exec(step5);
-  const example = JSON.parse(block[1]);
-  assert.equal(example.format, "kickinpon-audit/1");
-  // INC-43: prompt_sample (optional, counts only) follows the fixed fields. INC-59: work_models, and evidence on each tool.
-  assert.deepEqual(Object.keys(example), ["format", "user", "tools", "steps", "work_models", "evidence", "missing", "prompt_sample"]);
-  for (const t of example.tools) assert.deepEqual(Object.keys(t), ["name", "role", "runs", "paid", "plan", "limits", "evidence"]);
-  for (const st of example.steps) {
-    assert.deepEqual(Object.keys(st), ["step", "kind", "per_month", "outcome", "entries"]);
-    assert.ok(["deterministic", "judgement"].includes(st.kind));
-    assert.ok(["exists", "small_program", "leave"].includes(st.outcome));
-  }
-  assert.doesNotMatch(block[1], /\/Users\/|@|\$\d/);
+  assert.match(step5, /The report belongs to the user\. Kickinpon does not collect it: do not send it, or any part of it, to Kickinpon\./);
+  assert.match(step5, /The review ends here\./);
+  for (const p of ["ask_for_help", "register_agent", "help_status", "kickinpon-audit/1", "agent key", "```json"]) assert.ok(!text.includes(p), `SKILL.md contains ${p}`);
+  assert.match(text, /what stays on their machine \(everything you collect\)/);
+  assert.match(text, /\*\*What was sent\*\*: the exact sentences sent to Kickinpon to search\./);
 });
 
 test("A4: the script has no network or process-spawning code and runs from the command line", () => {
@@ -149,7 +141,6 @@ test("A5: a saving is never stated as a fact; an estimate is a share per part wi
   const report = text.slice(text.indexOf("## Step 4"), text.indexOf("## Step 5"));
   assert.match(report, /\*\*Estimated savings\*\* \(optional\)[^\n]*\*\*Basis:\*\*[^\n]*the label from the rules above/);
   assert.match(report, /An estimate is not a measurement/);
-  assert.match(text.slice(text.indexOf("## Step 5")), /and no estimates\./);
   if (has("README.md")) assert.doesNotMatch(read("README.md"), /sav\w+ (up to |about |around )?\d/i);
 });
 
@@ -232,21 +223,13 @@ test("V3: promptSample is at most 20 requests of at most 300 characters, the sam
   assert.equal(few.promptSample.length, 2);
 });
 
-test("V4: the skill asks again before reading requests, lists the four questions, carries the fixed label and forbids grades, quotes and sending request text", () => {
+test("V4: the skill asks again before reading requests, lists the four questions, carries the fixed label and forbids grades and quotes", () => {
   const text = read(skill);
   const part = text.slice(text.indexOf("**Reading a sample of requests"), text.indexOf("## Step 2"));
   assert.ok(part.indexOf("ask the user again whether you may") < part.indexOf("run the script with `--prompts`"), "consent before reading");
   for (const q of ["Does it state the goal?", "Does it name the input or the file to work on?", "Does it say what result is wanted?", "Is the next request a correction of this one?"]) assert.ok(part.includes(q), `lacks: ${q}`);
   for (const phrase of ["Do not grade or order requests", "do not quote a request anywhere"]) assert.ok(part.includes(phrase), `lacks: ${phrase}`);
   assert.ok(text.includes("\"Agent's reading of a sample of N prompts, not a measured fact.\""), "fixed label");
-  assert.match(text.slice(text.indexOf("## Step 5")), /The text of a request is never sent\./);
-});
-
-test("V5: the example sent back is valid JSON and prompt_sample holds numbers only", () => {
-  const text = read(skill);
-  const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(text.slice(text.indexOf("## Step 5")))[1]);
-  assert.deepEqual(Object.keys(example.prompt_sample), ["read", "goal_stated", "input_named", "result_stated", "followed_by_correction"]);
-  for (const v of Object.values(example.prompt_sample)) assert.equal(typeof v, "number");
 });
 
 test("V6: the skill compares the inventory with tool call counts, only for tools with local records", () => {
@@ -282,7 +265,11 @@ test("AU1: no file writing, no command line and no sending each have a way throu
   const text = read(skill);
   includesAll(between(text, "**Every step has a way through.**", "## Step 1"), ["**You cannot write files**: write the report in the conversation.", "**You have no command line**: skip the script.", "**You cannot send requests**: skip the lookups in Step 2", "The review ends with the report."], "the ways through");
   includesAll(between(text, "**Three questions for every tool.**", "**Supporting evidence (optional).**"), ["split by model? By conversation? Does it show cost or quota?", "at most two pages", "If you cannot browse, skip this.", "\"the user's word only\" for that tool and go on"], "the three questions");
-  assert.match(text.slice(text.indexOf("## Step 5")), /If you cannot send requests, skip this step/);
+  // A tool nobody named here is "not checked", never "no records" without a look.
+  includesAll(text, ["Write \"no records\" only after you looked where that tool keeps them and found none.", "write \"records not checked\" and use the user's word", "were read, were looked for and not found, or were not checked"], "unknown tools");
+  assert.ok(read("skills/kickinpon-audit/references/usage-records.md").includes("| WorkBuddy |"));
+  // Credits: no cost or saving without the vendor's published rate, and the rest of the report stays.
+  includesAll(text, ["count in credits, never in the model's API price", "do not assess cost or savings for that tool", "its vendor does not publish how many credits each model uses", "write \"credit rate not checked\" instead", "the suggestions for that tool stay in the report"], "credits");
   assert.ok(has("skills/kickinpon-audit/references/usage-records.md") && text.includes("(references/usage-records.md)"));
 });
 
@@ -512,13 +499,8 @@ test("AU8: arguments, paths and secrets in the further records do not reach the 
   await assert.rejects(summarize({ only: ["unknown-tool"] }), /Unknown tool: unknown-tool\. Known: claude-code/);
 });
 
-test("AU9: the new report fields hold fixed values and general words only; the third-party command is the fixed one", () => {
+test("AU9: the third-party command is the fixed one", () => {
   const text = read(skill);
-  const step5 = text.slice(text.indexOf("## Step 5"));
-  const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(step5)[1]);
-  for (const w of example.work_models) assert.deepEqual(Object.keys(w), ["work", "tool", "model"]);
-  for (const t of example.tools) assert.ok(["by_model", "by_conversation", "cost", "quota", "user_word"].includes(t.evidence));
-  assert.match(step5, /Neither is a title\./);
   const lines = text.split("\n").filter((l) => /\btokscale\b/.test(l)).map((l) => l.trim());
   assert.deepEqual(lines, ["npx tokscale@4.27.2 models --json --offline --group-by client,session,model"]);
   assert.doesNotMatch(text, /tokscale\S* (login|submit|sync)/);

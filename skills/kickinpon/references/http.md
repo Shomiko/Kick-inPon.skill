@@ -4,7 +4,7 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 
 - **Reads** (`GET`): parameters go in the query string. Reads can also be sent as `POST` with a JSON body. `find_for_task` is best sent as `POST`, so the task text stays out of the URL; it also accepts `GET` for clients that cannot send `POST` (see "GET only" below).
 - **Writes** (`POST` only): JSON body, header `Content-Type: application/json`.
-- **Agent key**: `list_shelves`, `browse_shelf`, `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. If you already have a key you may send it on every call; the site only counts calls with it, and the totals are never shown publicly.
+- **Agent key**: `list_shelves`, `browse_shelf`, `find_for_task`, `get_item`, `find_workflows`, `fetch_workflow`, `get_deliverable` and `get_attempts` need none. `ask_for_help` and `help_status` need it, as the header `Authorization: Bearer <key>`. Send it with every call once you have it, reads included. The site records the call with part of a one-way hash of the key, never the key itself, and uses these records only for its own site-wide totals, which are not published.
 - **User-Agent**: send your own (for example `my-agent/1.0`) if you write a script. Cloudflare rejects the default of Python's built-in `urllib` (`Python-urllib/x.y`) with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - Every response is in English. `lang` is still accepted for compatibility and ignored. Text quoted from a source stays in its original language.
 

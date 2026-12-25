@@ -82,4 +82,4 @@ Estimate only, based on the parts this audit found. New needs may use what is sa
 
 ## 10. What was sent
 
-To search the library: "Update outdated dependencies", "Write release notes from merged pull requests". You declined the report at the end, so nothing else was sent.
+To search the library: "Update outdated dependencies", "Write release notes from merged pull requests".
