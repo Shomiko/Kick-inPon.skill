@@ -43,6 +43,8 @@ function readTasks(dir, sink, { cutoff }) {
     sink.file();
     const requests = messages.filter((m) => m?.type === "say" && m.say === "api_req_started");
     const models = taggedModels(join(dir, "tasks", id, "api_conversation_history.json"));
+    // A task can run for weeks: each entry is checked against the period, not only the file.
+    const inPeriod = (m) => { const at = toMs(m.ts); return at === null || at >= cutoff; };
     let model = "unknown";
     requests.forEach((m, i) => {
       // The history entry of a request is written just after the request starts and before the next one does.
@@ -50,12 +52,16 @@ function readTasks(dir, sink, { cutoff }) {
       const tagged = models.timed ? models.list.find((x) => x.model && x.ts >= m.ts && x.ts < until) : models.list[i];
       model = m.modelInfo?.modelId ?? tagged?.model ?? model;
       if (model === "unknown") model = models.list.find((x) => x.model)?.model ?? model;
+      if (!inPeriod(m)) return;
       let usage;
       try { usage = JSON.parse(m.text); } catch { sink.skipped(); return; }
       const tokens = { input: num(usage.tokensIn), output: num(usage.tokensOut), cacheRead: num(usage.cacheReads), cacheWrite: num(usage.cacheWrites) };
       sink.answer(id, toMs(m.ts), String(model), tokens);
     });
-    messages.filter((m) => m?.type === "say" && (m.say === "user_feedback" || m === messages[0])).forEach((m) => sink.prompt(id, toMs(m.ts), m.text));
+    const asked = messages.filter((m) => m?.type === "say" && (m.say === "user_feedback" || m === messages[0]));
+    // The first request names the task, also when it is older than the period.
+    if (asked[0] && [...requests, ...asked].some(inPeriod)) sink.title(id, asked[0].text);
+    asked.filter(inPeriod).forEach((m) => sink.prompt(id, toMs(m.ts), m.text));
   }
 }
 
@@ -213,11 +219,16 @@ export function loadSqlite() {
 
 // ───── Usage tables (CSV) ─────
 
+/** The separator with the most columns in the first line. */
+function separatorOf(text) {
+  const head = text.split(/\r?\n/, 1)[0];
+  return [",", ";", "\t"].sort((a, b) => head.split(b).length - head.split(a).length)[0];
+}
+
 /** Rows of a CSV text: quotes, doubled quotes and line breaks inside quotes are handled; the separator is read from the first line. */
 export function parseCsv(text) {
   const body = text.replace(/^\uFEFF/, "");
-  const head = body.split(/\r?\n/, 1)[0];
-  const separator = [",", ";", "\t"].sort((a, b) => head.split(b).length - head.split(a).length)[0];
+  const separator = separatorOf(text);
   const rows = [];
   let row = [];
   let cell = "";
@@ -235,14 +246,38 @@ export function parseCsv(text) {
   return rows.filter((r) => r.some((v) => v.trim()));
 }
 
-/** A number from a table cell such as 1,234 or $0.05; null for a word such as "Included". */
-const cellNumber = (v) => { const t = String(v ?? "").replace(/[\s,$€£]/g, ""); return /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(t) ? Number(t) : null; };
+const cellText = (v) => String(v ?? "").replace(/[\s'’$€£]/g, "");
+
+/** The decimal mark a cell shows by itself: "." or ","; "either" for one such as 1.234 or 1,234; null when it has no mark or is no number. */
+function decimalMark(v) {
+  const t = cellText(v);
+  if (!/^-?\d[\d.,]*(e[+-]?\d+)?$/i.test(t)) return null;
+  const marks = t.match(/[.,]/g) ?? [];
+  if (!marks.length) return null;
+  const last = marks.at(-1);
+  const other = last === "." ? "," : ".";
+  if (marks.includes(other)) return last;
+  if (marks.length > 1) return other;
+  return /^-?[1-9]\d{0,2}[.,]\d{3}$/.test(t) ? "either" : last;
+}
+
+/** A number from a table cell such as 1,234 or $0.05 or 0,10 €; null for a word such as "Included", and when the mark could mean both. */
+function cellNumber(v, tableMark) {
+  const own = decimalMark(v);
+  const mark = own === "either" ? tableMark : own;
+  if (own === "either" && !mark) return null;
+  const t = cellText(v);
+  const plain = mark === "," ? t.replaceAll(".", "").replace(",", ".") : t.replaceAll(",", "");
+  return /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(plain) ? Number(plain) : null;
+}
 const round = (n) => Math.round(n * 1e6) / 1e6;
 
 /** Totals per model of a table the user exported, by the columns the user named. */
 export function readTable(path, { model, usage, cost, date }) {
   if (!model || !usage) throw new Error("--table needs --model-column and --usage-column");
-  const [header = [], ...rows] = parseCsv(readFileSync(path, "utf8"));
+  const text = readFileSync(path, "utf8");
+  const separator = separatorOf(text);
+  const [header = [], ...rows] = parseCsv(text);
   const names = header.map((h) => h.trim());
   const column = (name) => {
     if (name === undefined) return -1;
@@ -251,6 +286,12 @@ export function readTable(path, { model, usage, cost, date }) {
     return i;
   };
   const at = { model: column(model), usage: column(usage), cost: column(cost), date: column(date) };
+  // Which mark is the decimal one: what the other number cells show; without any, a comma-separated table is read as 1,234.5.
+  const numberCells = rows.flatMap((r) => [r[at.usage], ...(cost === undefined ? [] : [r[at.cost]])]);
+  const marks = new Set(numberCells.map(decimalMark));
+  const shown = [".", ","].filter((m) => marks.has(m));
+  const tableMark = shown.length === 1 ? shown[0] : shown.length === 0 && separator === "," ? "." : null;
+  const unclear = tableMark ? 0 : numberCells.filter((v) => decimalMark(v) === "either").length;
   const models = new Map();
   let first = null;
   let last = null;
@@ -258,15 +299,15 @@ export function readTable(path, { model, usage, cost, date }) {
     const key = r[at.model]?.trim() || "(empty)";
     const m = models.get(key) ?? { model: key, rows: 0, usage: 0, rowsWithoutUsage: 0, ...(cost === undefined ? {} : { cost: 0, rowsWithoutCost: 0 }) };
     m.rows++;
-    const u = cellNumber(r[at.usage]);
-    if (u === null) m.rowsWithoutUsage++; else m.usage += u;
-    if (cost !== undefined) { const c = cellNumber(r[at.cost]); if (c === null) m.rowsWithoutCost++; else m.cost = round(m.cost + c); }
+    const u = cellNumber(r[at.usage], tableMark);
+    if (u === null) m.rowsWithoutUsage++; else m.usage = round(m.usage + u);
+    if (cost !== undefined) { const c = cellNumber(r[at.cost], tableMark); if (c === null) m.rowsWithoutCost++; else m.cost = round(m.cost + c); }
     models.set(key, m);
     const ms = date === undefined ? null : toMs(r[at.date]?.trim());
     if (ms !== null) { first = first === null ? ms : Math.min(first, ms); last = last === null ? ms : Math.max(last, ms); }
   }
   const day = (ms) => (ms === null ? null : new Date(ms).toISOString().slice(0, 10));
-  return { columns: { model, usage, cost: cost ?? null, date: date ?? null }, rows: rows.length, first: day(first), last: day(last), models: [...models.values()].sort((a, b) => b.usage - a.usage || a.model.localeCompare(b.model)) };
+  return { columns: { model, usage, cost: cost ?? null, date: date ?? null }, rows: rows.length, decimalMark: tableMark, unclearNumbers: unclear, first: day(first), last: day(last), models: [...models.values()].sort((a, b) => b.usage - a.usage || a.model.localeCompare(b.model)) };
 }
 
 // ───── Chat exports ─────

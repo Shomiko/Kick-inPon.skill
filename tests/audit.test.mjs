@@ -411,6 +411,15 @@ test("AU6: each further format gives the models, conversations and tokens writte
     assert.deepEqual([s.sources[0].tested, s.sources[0].notRead], ["made-up samples only", null], client);
     assert.equal(s.conversations.longest[0].models.length, 2, client);
   }
+  // A task that began before the period: only what falls inside it counts, with its own model and the task's title.
+  const old = newDir("tasks", "t1");
+  const entry = (ts, tokensIn, model) => ({ ts, type: "say", say: "api_req_started", text: JSON.stringify({ tokensIn }), ...(model ? { modelInfo: { modelId: model } } : {}) });
+  const september = Date.parse("2026-09-01T00:00:00Z");
+  writeFileSync(join(old, "ui_messages.json"), JSON.stringify([{ ts: september, type: "say", say: "text", text: "Long task" }, entry(september, 50000, "model-a"), entry(at(0), 100)]));
+  for (const client of ["cline", "roo-code", "kilo-code"]) {
+    const s = await summarize({ only: [client], dirs: { [client]: join(old, "..", "..") }, days: 30, now: sampleNow, titles: true });
+    assert.deepEqual([totals(s), s.sources[0].first, s.sources[0].userPrompts, s.titles.list[0].title], [{ "model-a": 100 }, isoAt(0), 0, "Long task"], client);
+  }
   // Without Node's SQLite reader the run ends normally and says what was not read.
   const dir = newDir();
   writeFileSync(join(dir, "kilo.db"), "");
@@ -437,6 +446,17 @@ test("AU7: --table adds up the named columns and lists the columns when a name i
   assert.deepEqual([first.table.rows, first.table.first, first.table.last], [3, "2026-12-01", "2026-12-03"]);
   assert.deepEqual(first.table.models, [{ model: "model-a", rows: 2, usage: 1500, rowsWithoutUsage: 0, cost: 0.15, rowsWithoutCost: 0 }, { model: "model-b", rows: 1, usage: 50, rowsWithoutUsage: 0, cost: 0, rowsWithoutCost: 1 }]);
   assert.deepEqual((await summarize({ table: { file: b, model: "Modell", usage: "Verbrauch" } })).table.models.map((m) => [m.model, m.usage]), [["model-c", 9], ["model-a", 7]]);
+  // Decimal commas: what the cost column shows also settles 1.234 in the usage column.
+  const numbers = async (name, text, cost) => {
+    writeFileSync(join(dir, name), text);
+    const { table } = await summarize({ table: { file: join(dir, name), model: "m", usage: "u", ...(cost ? { cost: "c" } : {}) } });
+    return [table.decimalMark, table.unclearNumbers, table.models[0].usage, table.models[0].rowsWithoutUsage, table.models[0].cost];
+  };
+  assert.deepEqual(await numbers("c.csv", "m;u;c\na;1.234;0,10\na;2.000;1,50 €\n", true), [",", 0, 3234, 0, 1.6]);
+  assert.deepEqual(await numbers("d.csv", "m;u\na;1.234.567\na;1.234,5\n"), [",", 0, 1235801.5, 0, undefined]);
+  assert.deepEqual(await numbers("e.csv", 'm,u\na,"1,234"\na,"2,000"\n'), [".", 0, 3234, 0, undefined]);
+  assert.deepEqual(await numbers("f.csv", "m;u\na;1.234\na;7\n"), [null, 1, 7, 1, undefined], "nothing in the table says what 1.234 means");
+  assert.deepEqual(await numbers("g.csv", "m;u;c\na;1.234;0,10\na;5;0.20\n", true), [null, 1, 5, 1, 0.3], "a table with both marks");
   await assert.rejects(summarize({ table: { file: b, model: "Model", usage: "Verbrauch" } }), /No column "Model".*Modell, Verbrauch/);
 });
 
