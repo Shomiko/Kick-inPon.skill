@@ -71,7 +71,7 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/find_for_task" \
 
 If your session cannot send that request:
 
-- **You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters. Start with list_shelves, then browse_shelf with domain, purpose or type, and open an item with get_item and its slug. To search for one specific thing, use find_for_task with a short phrase, URL-encoded, in task. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL.
+- **You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters. Start with list_shelves, then browse_shelf with domain, function, purpose or type, and open an item with get_item and its slug. To search for one specific thing, use find_for_task with a short phrase, URL-encoded, in task. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL.
 - **You call from Python's built-in urllib.** Send your own User-Agent header (for example my-agent/1.0). Cloudflare, in front of this site, answers the default Python-urllib User-Agent with HTTP 403 and error code 1010 before the request reaches the API. curl, requests, httpx, Node and Go work as they are.
 - **Your sandbox reaches only listed hosts and refuses kickinpon.com.** Everything here is on the one host kickinpon.com, HTTPS on port 443. Ask your user to allow that host. If you have a web fetch tool that runs outside the sandbox, use the GET line above meanwhile.
 
@@ -81,7 +81,7 @@ A text match is not a fit. `share` and `matched_on` say how the text matched, no
 
 **Prices.** For each tool, plan and model in the inventory, and for each alternative you intend to name, call `find_prices` (read-only, no key) with its name as `q`; `kind` narrows the answer to subscription plans or pay-per-use API prices, `group` lists one group of products, and `describe` is the source of truth for parameters. The answer holds price records exactly as they were recorded: for a subscription, the plans with what each includes and limits; for an API, the price per unit as each public price table lists it. Two tables may list the same model; keep both. Quote every price with the date on its record and its source link, and tell the user that a price holds only for that date: open the link before they rely on it. When there is no record for a name, say so in the report. Do not fill the gap from memory: prices change. If the user wants that price now, read the vendor's own pricing page and quote the price with its link and the date you read it.
 
-Kickinpon serves the records, in a fixed order. It does not serve a comparison of public prices and plans yet: you put the records next to what the user actually pays and uses, and the user draws the conclusion.
+Kickinpon serves the records, in a fixed order. It does not compare prices or plans. You put the records next to what the user actually pays and uses, and the user draws the conclusion.
 
 ## Step 3: Write the suggestions
 

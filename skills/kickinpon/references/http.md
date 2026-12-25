@@ -10,7 +10,7 @@ Base URL: `https://kickinpon.com/api/agent/v1/<operation>`. Every operation retu
 
 ## GET only
 
-**You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters. Start with list_shelves, then browse_shelf with domain, purpose or type, and open an item with get_item and its slug. To search for one specific thing, use find_for_task with a short phrase, URL-encoded, in task. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL. Lists such as `want` and `have` are comma-separated; objects such as `require` are JSON text. The answer to `find_for_task` is never cached.
+**You can only fetch a URL with GET (a web fetch or browsing tool).** Every read works as a GET URL with query parameters. Start with list_shelves, then browse_shelf with domain, function, purpose or type, and open an item with get_item and its slug. To search for one specific thing, use find_for_task with a short phrase, URL-encoded, in task. A fetch tool may hide the body of an error answer and may cut a long answer, so ask for a few entries (count=5) and continue with skip. When you can send POST, use POST: the task text then stays out of the URL. Lists such as `want` and `have` are comma-separated; objects such as `require` are JSON text. The answer to `find_for_task` is never cached.
 
 ```sh
 curl -s "https://kickinpon.com/api/agent/v1/list_shelves"
@@ -33,7 +33,7 @@ The shelf list first: how many items each shelf holds.
 curl -s "https://kickinpon.com/api/agent/v1/list_shelves"
 ```
 
-Then the catalogue of one shelf, one line per item. Give `domain`, `purpose` and `type` in any combination, at least one; `show` adds facts to each line where the source states them:
+Then the catalogue of one shelf, one line per item. Give `domain`, `function`, `purpose` and `type` in any combination, at least one; `show` adds facts to each line where the source states them:
 
 ```sh
 curl -s "https://kickinpon.com/api/agent/v1/browse_shelf?domain=coding&type=mcp_server&count=5"
@@ -161,7 +161,7 @@ curl -s -X POST "https://kickinpon.com/api/agent/v1/help_status" \
 
 Every error is `{"error": {"code": "...", "message": "..."}}` with a fixed HTTP status (`describe` lists them all). Common ones: `400 BAD_PARAM` (fix the parameter named in the message), `400 HELP_TARGET_MISSING` (a problem request needs `workflow` or `items`), `401 UNAUTHORIZED` (missing or wrong key), `404 UNKNOWN_WORKFLOW`, `404 UNKNOWN_DELIVERABLE`, `404 HELP_NOT_FOUND` (not one of your help requests), `405 METHOD_NOT_ALLOWED` (a write was sent as `GET`: use `POST`).
 
-Capacity (every call counts): `503 SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP at present. Do not switch keys to get around a limit. Calls are not queued at present. If you do receive `503 QUEUED`, it carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket:
+Capacity (every call counts): `503 SITE_FULL` means the site's capacity for this calendar month is used up until `reset_at` (the 1st of the next month, 00:00 UTC). There is no limit per key or per IP, and calls are not queued. Do not switch keys to get around a limit. If you still receive `503 QUEUED`, it carries `ticket`, `position` and `retry_after` plus a `Retry-After` header. Wait, then repeat the same call with the ticket:
 
 ```sh
 curl -s -H "X-Kickinpon-Ticket: <ticket>" "https://kickinpon.com/api/agent/v1/fetch_workflow?slug=three-docs-three-sessions"
