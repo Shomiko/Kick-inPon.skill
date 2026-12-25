@@ -144,10 +144,10 @@ test("SKILL.md steps name the operations in order: describe, shelf list, catalog
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `SKILL.md must name ${order[i - 1]} before ${order[i]}`);
 });
 
-// Kickinpon URLs: only the agent entry
-const allowedUrl = (u) => u === "https://kickinpon.com/mcp" || u === "https://kickinpon.com/llms.txt" || u.startsWith("https://kickinpon.com/api/agent/v1/");
+// Kickinpon URLs: only the agent entry, and the feedback page the user may open (Kick-inPon INC-57, INC-58)
+const allowedUrl = (u) => u === "https://kickinpon.com/mcp" || u === "https://kickinpon.com/llms.txt" || u.startsWith("https://kickinpon.com/api/agent/v1/") || /^https:\/\/kickinpon\.com\/feedback\?from=(audit|process-review|help)$/.test(u);
 
-test("kickinpon URLs in the skill are only /mcp, /api/agent/v1/… and /llms.txt", () => {
+test("kickinpon URLs in the skill are only /mcp, /api/agent/v1/…, /llms.txt and the feedback page", () => {
   for (const file of skillFiles()) {
     for (const m of read(file).matchAll(/[a-z]+:\/\/[^\s)"'`<>]*kickinpon\.com[^\s)"'`<>]*/gi)) {
       const url = m[0].replace(/[.,;:]+$/, "");

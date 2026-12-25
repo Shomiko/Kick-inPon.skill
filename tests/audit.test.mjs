@@ -102,6 +102,9 @@ test("A9: the report stays with the user: no send step, no report format, no age
   const step5 = text.slice(text.indexOf("## Step 5"));
   assert.match(step5, /The report belongs to the user\. Kickinpon does not collect it: do not send it, or any part of it, to Kickinpon\./);
   assert.match(step5, /The review ends here\./);
+  // INC-58 KF8: the feedback page is offered once, never opened or clicked for the user
+  assert.ok(step5.includes("https://kickinpon.com/feedback?from=audit"));
+  for (const s of ["give the user this text once, in their language", "Do not open the page or click for them, and do not wait for an answer.", "If no user is present, put the text at the end of the report."]) assert.ok(step5.includes(s), s);
   for (const p of ["ask_for_help", "register_agent", "help_status", "kickinpon-audit/1", "agent key", "```json"]) assert.ok(!text.includes(p), `SKILL.md contains ${p}`);
   assert.match(text, /what stays on their machine \(everything you collect\)/);
   assert.match(text, /\*\*What was sent\*\*: the exact sentences sent to Kickinpon to search\./);
