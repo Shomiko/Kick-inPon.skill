@@ -15,7 +15,7 @@ npx skills add Shomiko/Kick-inPon.skill
 ```
 
 <!-- kickinpon:counts -->
-Kickinpon lists 17,000+ components, 7,000+ of them with a prepared card, and 160 ready-made workflows.
+Kickinpon lists 17,000+ components, 6,000+ of them with a prepared card, and 160 ready-made workflows.
 <!-- /kickinpon:counts -->
 
 ## What it does
@@ -101,7 +101,7 @@ Every other situation (claude.ai and the Claude desktop app, a session that can 
   https://kickinpon.com/api/agent/v1/list_shelves
   https://kickinpon.com/api/agent/v1/browse_shelf?domain=coding&type=mcp_server&count=5
   https://kickinpon.com/api/agent/v1/find_for_task?task=read+PDF&count=5
-  https://kickinpon.com/api/agent/v1/get_item?slug=act
+  https://kickinpon.com/api/agent/v1/get_item?slug=gh-nektos-act
   https://kickinpon.com/llms.txt
 - You want the skills kickinpon, kickinpon-library, kickinpon-audit or kickinpon-process-review. With npx and access to github.com, run the command. Without either, the same files are served here: read SKILL.md at the address below, or download the tar.gz archive named in the skills index and unpack it into a folder with the skill's name inside your skills folder.
   https://kickinpon.com/.well-known/agent-skills/kickinpon/SKILL.md

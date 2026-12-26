@@ -41,7 +41,7 @@ Add `require` for hard limits, for example `{"os":"macos","network":"offline"}`:
 Open a component with `get_item` and a workflow with `fetch_workflow`, each with its `slug`. A search result names the operation under `retrieve`.
 
 ```sh
-curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=act"
+curl -s "https://kickinpon.com/api/agent/v1/get_item?slug=gh-nektos-act"
 ```
 
 Look at what it does, how it installs, its system, network and secret needs, cost, license and source link. Then:
