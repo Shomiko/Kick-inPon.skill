@@ -124,6 +124,18 @@ test("B7: nothing is sent back; the user gets the page address once and the revi
   }
 });
 
+test("the skill, its description, the entry skill and the report say that this is a development version", () => {
+  const text = read(skill);
+  const label = "Development version, tried on made-up examples only.";
+  assert.ok(Object.fromEntries(frontmatter(text)).description.includes(label), "description");
+  assert.ok(read("skills/kickinpon/SKILL.md").includes(`\`kickinpon-process-review\`. ${label}`), "the entry skill");
+  assert.ok(text.indexOf("**This is a development version.**") < text.indexOf("## Step 1"));
+  assert.ok(text.includes("Tell the user this before you start"));
+  const note = "> This report was made with a development version of the Kickinpon business process review. It has been tried on made-up examples only, not yet on a real business.";
+  assert.ok(text.includes(note), "SKILL.md holds the note");
+  assert.ok(read(example).split("\n## ")[0].includes(note), "the example shows it above section 1");
+});
+
 test("B8: the folder holds the three files, the name matches, and no consulting firm is named", () => {
   assert.deepEqual(filesUnder(folder), [skill, `${folder}/references/clients.md`, example]);
   assert.equal(Object.fromEntries(frontmatter(read(skill))).name, "kickinpon-process-review");
