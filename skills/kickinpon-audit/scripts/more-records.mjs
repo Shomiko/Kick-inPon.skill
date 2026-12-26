@@ -3,7 +3,8 @@
 // To add a tool, add one entry to `recordFormats` and a made-up sample to the tests. See CONTRIBUTING.md in the skill repository.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { TextDecoder, TextEncoder } from "node:util";
 
 const listDir = (dir) => { try { return readdirSync(dir).sort(); } catch { return []; } };
 const statOf = (path) => { try { return statSync(path); } catch { return null; } };
@@ -87,7 +88,7 @@ function readMessageDatabase(prefix) {
         for (const table of ["session", "session_v2"].filter((t) => tables.has(t))) {
           for (const r of db.prepare(`SELECT id, parent_id, CAST(title AS TEXT) AS title FROM ${table}`).all()) sessions.set(r.id, r);
         }
-        // A task started by another conversation counts with that conversation.
+        // A task started by another conversation (a subagent) counts with that conversation.
         const top = (id) => { const been = new Set(); let at = id; while (sessions.get(at)?.parent_id && !been.has(at)) { been.add(at); at = sessions.get(at).parent_id; } return at; };
         const done = new Set();
         const take = (r, data, role, promptText) => {
@@ -100,7 +101,7 @@ function readMessageDatabase(prefix) {
           if (role === "user") { if (r.session_id === session) sink.prompt(session, at, promptText); return; }
           const t = data.tokens ?? {};
           const model = data.modelID ?? (typeof data.model === "object" ? data.model?.id : data.model) ?? "unknown";
-          sink.answer(session, at, String(model), { input: num(t.input), output: num(t.output) + num(t.reasoning), cacheRead: num(t.cache?.read), cacheWrite: num(t.cache?.write) });
+          sink.answer(session, at, String(model), { input: num(t.input), output: num(t.output) + num(t.reasoning), cacheRead: num(t.cache?.read), cacheWrite: num(t.cache?.write) }, r.session_id === session ? null : r.session_id);
         };
         if (tables.has("message")) {
           const texts = new Map();
@@ -197,17 +198,177 @@ function readGemini(dir, sink, { cutoff }) {
   }
 }
 
+// ───── Antigravity ─────
+
+/** The fields of a protobuf message, as [number, value]: a number for a varint, bytes for a nested message or a text. Stops where the bytes make no sense. */
+function protoFields(bytes) {
+  const out = [];
+  let at = 0;
+  const varint = () => {
+    let value = 0;
+    for (let scale = 1; at < bytes.length; scale *= 128) {
+      const byte = bytes[at++];
+      value += (byte & 127) * scale;
+      if (byte < 128) return value;
+    }
+    return null;
+  };
+  while (at < bytes.length) {
+    const key = varint();
+    if (key === null || key < 8) break;
+    const number = Math.floor(key / 8);
+    const kind = key % 8;
+    if (kind === 0) { const value = varint(); if (value === null) break; out.push([number, value]); continue; }
+    const length = kind === 2 ? varint() : kind === 1 ? 8 : kind === 5 ? 4 : null;
+    if (length === null || at + length > bytes.length) break;
+    if (kind === 2) out.push([number, bytes.subarray(at, at + length)]);
+    at += length;
+  }
+  return out;
+}
+
+const NO_BYTES = new Uint8Array();
+const fieldOf = (fields, number) => fields.find(([n]) => n === number)?.[1];
+const messageIn = (fields, number) => { const v = fieldOf(fields, number); return protoFields(v instanceof Uint8Array ? v : NO_BYTES); };
+// A negative number is written as one near 2^64: it is no count.
+const numberIn = (fields, number) => { const v = num(fieldOf(fields, number)); return v <= Number.MAX_SAFE_INTEGER ? v : 0; };
+const textIn = (fields, number) => { const v = fieldOf(fields, number); return v instanceof Uint8Array ? new TextDecoder().decode(v) : ""; };
+const bytesOf = (v) => (v instanceof Uint8Array ? v : typeof v === "string" ? new TextEncoder().encode(v) : NO_BYTES);
+
+/** A time written as a date text, as seconds, or as a message with the seconds in field 1. */
+function timeIn(fields, number) {
+  const v = fieldOf(fields, number);
+  if (!(v instanceof Uint8Array)) return toMs(v);
+  const seconds = fieldOf(protoFields(v), 1);
+  return typeof seconds === "number" ? toMs(seconds) : toMs(textIn(fields, number));
+}
+
+const usageIn = (fields) => ({ input: numberIn(fields, 2), output: numberIn(fields, 3) || numberIn(fields, 9) + numberIn(fields, 10), cacheRead: numberIn(fields, 5), cacheWrite: numberIn(fields, 4) });
+const addUsage = (a, b) => ({ input: a.input + b.input, output: a.output + b.output, cacheRead: a.cacheRead + b.cacheRead, cacheWrite: a.cacheWrite + b.cacheWrite });
+
+/** The names one answer gives its model: the id, the name shown to the user and the internal name. */
+function antigravityNames(chat) {
+  const pairs = chat.filter(([n, v]) => n === 20 && v instanceof Uint8Array).map(([, v]) => protoFields(v));
+  const internal = pairs.filter((p) => textIn(p, 1) === "model_enum").map((p) => textIn(p, 2))[0] ?? "";
+  const shown = textIn(chat, 21);
+  // Without a shown name the id can be a general one that several models share: the internal name tells them apart.
+  return { id: !shown && internal.startsWith("MODEL_PLACEHOLDER") ? internal : textIn(chat, 19), shown, internal };
+}
+
+/** Read one conversation database: its answers and prompts, the conversation it belongs to as a subagent, and the one it is a copy of. */
+function antigravityConversation(db, id, sink, summaries) {
+  const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
+  if (!tables.has("gen_metadata")) { sink.notRead("the database has no table this script knows"); return null; }
+  const about = tables.has("trajectory_metadata_blob") ? db.prepare("SELECT data FROM trajectory_metadata_blob").all().map((r) => protoFields(bytesOf(r.data))) : [];
+  // Field 5 names another conversation. Field 8 describes a subagent of it; without that, this is a copy of it that the user started.
+  const child = about.find((f) => textIn(f, 5) && fieldOf(f, 8) instanceof Uint8Array && !numberIn(messageIn(f, 8), 11) && !numberIn(f, 16));
+  const parent = child ? textIn(child, 5) : about.length ? null : summaries.get(id)?.parent_conversation_id ?? null;
+  const copyOf = child ? null : about.map((f) => textIn(f, 5)).find(Boolean) ?? null;
+  const steps = new Map(tables.has("steps") ? db.prepare("SELECT idx, step_type, metadata FROM steps ORDER BY idx").all().map((r) => [r.idx, { type: r.step_type, about: protoFields(bytesOf(r.metadata)) }]) : []);
+  const answers = [];
+  for (const row of db.prepare("SELECT idx, data FROM gen_metadata ORDER BY idx").iterate()) {
+    const root = protoFields(bytesOf(row.data));
+    const chat = messageIn(root, 1);
+    const usage = messageIn(chat, 4);
+    // Attempts that failed and were tried again are listed with a reason (field 5) and used tokens too.
+    const failed = chat.filter(([n, v]) => n === 17 && v instanceof Uint8Array).map(([, v]) => protoFields(v)).filter((f) => numberIn(f, 5));
+    const tokens = failed.map((f) => usageIn(messageIn(f, 2))).reduce(addUsage, usageIn(usage));
+    const first = fieldOf(root, 2);
+    const step = typeof first === "number" ? first : first instanceof Uint8Array ? fieldOf(protoFields(Uint8Array.of(8, ...first)), 1) : undefined;
+    answers.push({ response: textIn(usage, 11), place: `row ${row.idx}`, at: timeIn(messageIn(chat, 9), 4) ?? timeIn(steps.get(step)?.about ?? [], 1), names: antigravityNames(chat), tokens, step });
+  }
+  // Shortening a long conversation (step type 23) is a model call of its own; its tokens are on the step only.
+  for (const [idx, step] of steps) {
+    if (step.type !== 23) continue;
+    const info = messageIn(step.about, 24);
+    const own = { id: textIn(info, 8), shown: textIn(info, 20), internal: "" };
+    const before = answers.filter((a) => a.step !== undefined && a.step <= idx).at(-1) ?? answers[0];
+    answers.push({ response: "", place: `step ${idx}`, at: timeIn(step.about, 1), names: own.id || own.shown ? own : before?.names ?? own, tokens: usageIn(messageIn(step.about, 9)) });
+  }
+  const asked = [];
+  if (steps.size) {
+    for (const r of db.prepare("SELECT idx, step_payload FROM steps WHERE step_type = 14 ORDER BY idx").iterate()) {
+      const input = messageIn(protoFields(bytesOf(r.step_payload)), 19);
+      const text = textIn(input, 2) || textIn(input, 1);
+      asked.push({ place: `step ${r.idx}`, at: timeIn(steps.get(r.idx).about, 1), text: (/<USER_REQUEST>([\s\S]*?)(?:<\/USER_REQUEST>|$)/.exec(text)?.[1] ?? text).trim() });
+    }
+  }
+  return { id, parent: parent === id ? null : parent, copyOf: copyOf === id ? null : copyOf, answers, asked };
+}
+
+/** Follow `next` from an id to its end: the last id, and how many steps it took. */
+function followed(id, next) {
+  const been = new Set([id]);
+  let at = id;
+  while (next.has(at) && !been.has(next.get(at))) { at = next.get(at); been.add(at); }
+  return { last: at, steps: been.size - 1 };
+}
+
+/**
+ * Antigravity: conversations/<id>.db is a SQLite database per conversation. Its rows are protobuf messages without a public
+ * description; the field numbers are the ones codeburn 0.9.29 reads. A subagent has a database of its own, which names its parent.
+ * A copy of a conversation repeats what the original holds, also in another folder: all folders are read first, and each answer counts once.
+ */
+function readAntigravity(dirs, sink, { cutoff, sqlite }) {
+  const names = dirs.flatMap((dir) => listDir(dir).map((name) => ({ dir, name })));
+  const files = names.filter((f) => f.name.endsWith(".db")).map((f) => ({ ...f, id: basename(f.name, ".db") }));
+  const ids = new Set(files.map((f) => f.id));
+  if (names.some((f) => f.name.endsWith(".pb") && !ids.has(basename(f.name, ".pb")) && (statOf(join(f.dir, f.name))?.mtimeMs ?? 0) >= cutoff)) sink.notRead("some conversations are kept in .pb files, which this script cannot read");
+  const summaries = new Map();
+  for (const store of new Set(files.map((f) => join(dirname(f.dir), "conversation_summaries.db")))) {
+    if (!existsSync(store)) continue;
+    withDatabase(store, sqlite, { ...sink, file: () => {} }, (db) => {
+      const columns = new Set(db.prepare("SELECT name FROM pragma_table_info('conversation_summaries')").all().map((r) => r.name));
+      const wanted = ["conversation_id", "title", "parent_conversation_id"].filter((c) => columns.has(c));
+      if (columns.has("conversation_id")) for (const r of db.prepare(`SELECT ${wanted.join(", ")} FROM conversation_summaries`).all()) summaries.set(r.conversation_id, r);
+    });
+  }
+  const conversations = [];
+  for (const { dir, name, id } of files) {
+    withDatabase(join(dir, name), sqlite, sink, (db) => {
+      const c = antigravityConversation(db, id, sink, summaries);
+      if (c) conversations.push(c);
+    });
+  }
+  const parents = new Map(conversations.filter((c) => c.parent).map((c) => [c.id, c.parent]));
+  const copies = new Map(conversations.filter((c) => c.copyOf).map((c) => [c.id, c.copyOf]));
+  for (const c of conversations) c.origin = followed(c.id, copies);
+  // The original comes before its copies, so what both hold counts for the original.
+  conversations.sort((a, b) => a.origin.steps - b.origin.steps || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // An answer that states only the shown name gets the id that other answers give for that name, when there is just one.
+  const idsOf = new Map();
+  for (const { names: n } of conversations.flatMap((c) => c.answers)) if (n.id && n.shown) idsOf.set(n.shown, (idsOf.get(n.shown) ?? new Set()).add(n.id));
+  const modelOf = (n) => n.id || (idsOf.get(n.shown)?.size === 1 ? [...idsOf.get(n.shown)][0] : n.shown) || n.internal || "unknown";
+  const counted = new Set();
+  const isNew = (key) => !counted.has(key) && Boolean(counted.add(key));
+  const inPeriod = (x) => x.at === null || x.at >= cutoff;
+  for (const { id, origin, answers, asked } of conversations) {
+    const session = followed(id, parents).last;
+    // Without a response id, the same place, time and content in a copy is the original's.
+    const used = answers.filter((a) => isNew(a.response ? `answer ${a.response}` : JSON.stringify([origin.last, a.place, a.at, a.tokens]))).filter(inPeriod);
+    const prompts = asked.filter((p) => isNew(JSON.stringify([origin.last, p.place, p.at, p.text]))).filter(inPeriod);
+    if (!used.length && !prompts.length) continue;
+    sink.title(session, summaries.get(session)?.title);
+    if (session === id) prompts.forEach((p) => sink.prompt(session, p.at, p.text));
+    for (const a of used) sink.answer(session, a.at, modelOf(a.names), a.tokens, session === id ? null : id);
+  }
+}
+
 const dataHome = (home, env) => env.XDG_DATA_HOME || join(home, ".local", "share");
 
-/** Every further record format. `tested` says what the reader was tried on. */
+/**
+ * Every further record format. `tested` says what the reader was tried on, `helpers` that the records tell subagents apart.
+ * A reader gets one folder at a time; with `together` it gets all of them at once.
+ */
 export const recordFormats = [
   { client: "cline", tested: "made-up samples only", dirs: (home, env, platform) => [...extensionDirs("saoudrizwan.claude-dev", home, platform), join(home, ".cline", "data")], read: readTasks },
   { client: "roo-code", tested: "made-up samples only", dirs: (home, env, platform) => extensionDirs("rooveterinaryinc.roo-cline", home, platform), read: readTasks },
   { client: "kilo-code", tested: "made-up samples only", dirs: (home, env, platform) => extensionDirs("kilocode.kilo-code", home, platform), read: readTasks },
-  { client: "kilo", tested: "made-up samples only", dirs: (home, env) => [join(dataHome(home, env), "kilo")], read: readMessageDatabase("kilo") },
-  { client: "opencode", tested: "made-up samples only", dirs: (home, env) => [join(dataHome(home, env), "opencode")], read: readMessageDatabase("opencode") },
+  { client: "kilo", tested: "made-up samples only", dirs: (home, env) => [join(dataHome(home, env), "kilo")], read: readMessageDatabase("kilo"), helpers: true },
+  { client: "opencode", tested: "made-up samples only", dirs: (home, env) => [join(dataHome(home, env), "opencode")], read: readMessageDatabase("opencode"), helpers: true },
   { client: "gemini-cli", tested: "made-up samples only", dirs: (home) => [join(home, ".gemini", "tmp")], read: readGemini },
   { client: "copilot-cli", tested: "made-up samples only", dirs: (home) => [join(home, ".copilot")], read: readCopilot },
+  { client: "antigravity", tested: "made-up samples only", dirs: (home) => ["antigravity", "antigravity-cli", "antigravity-ide"].map((app) => join(home, ".gemini", app, "conversations")), read: readAntigravity, helpers: true, together: true },
 ];
 
 export const defaultDirs = (format) => format.dirs(homedir(), process.env, process.platform);

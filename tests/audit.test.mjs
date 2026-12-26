@@ -1,10 +1,12 @@
-// Offline checks for the AI use review skill (skills/kickinpon-audit): A1-A10 (INC-40), V1-V7 (INC-43), P11 (INC-46) and AU1-AU9 (INC-59). Run: npm test. No network.
+// Offline checks for the AI use review skill (skills/kickinpon-audit): A1-A10 (INC-40), V1-V7 (INC-43), P11 (INC-46) AU1-AU9 (INC-59) and AV1-AV7 (INC-64). Run: npm test. No network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import zlib from "node:zlib";
 import { allOperations, exampleCalls, filesUnder, frontmatter, has, present, read, root } from "./lib/skill-files.mjs";
 import { loadSqlite } from "../skills/kickinpon-audit/scripts/more-records.mjs";
 import { FORMAT, commandShape, splitCommands, summarize } from "../skills/kickinpon-audit/scripts/usage-summary.mjs";
@@ -113,9 +115,9 @@ test("A9: the report stays with the user: no send step, no report format, no age
 test("A4: the script has no network or process-spawning code and runs from the command line", () => {
   const code = read(script);
   const imports = [...code.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]).sort();
-  assert.deepEqual(imports, ["./more-records.mjs", "node:fs", "node:os", "node:path", "node:readline", "node:url"]);
+  assert.deepEqual(imports, ["./more-records.mjs", "node:buffer", "node:fs", "node:os", "node:path", "node:readline", "node:stream", "node:url", "node:zlib"]);
   const more = read(moreRecords);
-  assert.deepEqual([...more.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]).sort(), ["node:fs", "node:os", "node:path"]);
+  assert.deepEqual([...more.matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]).sort(), ["node:fs", "node:os", "node:path", "node:util"]);
   // The one module loaded another way is Node's own SQLite reader, which older Node versions do not have.
   assert.deepEqual([...(code + more).matchAll(/getBuiltinModule\?\.\("([^"]+)"\)/g)].map((m) => m[1]), ["node:sqlite"]);
   assert.equal((code + more).split("getBuiltinModule").length, 2);
@@ -187,16 +189,18 @@ test("V1: conversations holds fixed counts for the fixture logs, longest first b
   const s = await summarize(fixtures);
   assert.deepEqual(s.conversations, {
     count: 2,
+    totalTokens: 2145,
+    subagents: { count: 0, tokens: 0, share: 0, notKnownFor: ["codex"] },
     turns: { median: 2, max: 2 },
     tokens: { median: 1073, max: 1185 },
     promptsPerConversation: { median: 1, max: 1 },
     promptChars: { median: 51, max: 52 },
-    longest: [{ client: "claude-code", turns: 2, tokens: 1185, prompts: 1, models: [{ model: "claude-x", tokens: 1185 }] }, { client: "codex", turns: 2, tokens: 960, prompts: 1, models: [{ model: "gpt-y", tokens: 960 }] }],
+    longest: [{ client: "claude-code", turns: 2, tokens: 1185, share: 0.552, prompts: 1, subagents: { count: 0, tokens: 0 }, models: [{ model: "claude-x", tokens: 1185 }] }, { client: "codex", turns: 2, tokens: 960, share: 0.448, prompts: 1, subagents: null, models: [{ model: "gpt-y", tokens: 960 }] }],
   });
   const many = (await summarize(manyPrompts())).conversations;
   assert.deepEqual([many.count, many.turns, many.tokens], [3, { median: 9, max: 15 }, { median: 1035, max: 1725 }]);
   assert.deepEqual(many.longest.map((c) => c.tokens), [1725, 1035, 115]);
-  for (const c of many.longest) assert.deepEqual(Object.keys(c), ["client", "turns", "tokens", "prompts", "models"]);
+  for (const c of many.longest) assert.deepEqual(Object.keys(c), ["client", "turns", "tokens", "share", "prompts", "subagents", "models"]);
   const text = JSON.stringify(s.conversations) + JSON.stringify(many);
   for (const p of [...privateStrings, "s1", "rollout-a", "c1", "request"]) assert.ok(!text.includes(p), `conversations contains ${p}`);
 });
@@ -240,8 +244,8 @@ test("V6: the skill compares the inventory with tool call counts, only for tools
   assert.match(text, /\*\*Tools in the inventory against the counts\.\*\*[^\n]*List the paid tools with few or no calls in the period\. Do this only for tools with local records/);
 });
 
-test("V7: the summary format is kickinpon-usage-summary/3 and the public word is AI use review", () => {
-  assert.equal(FORMAT, "kickinpon-usage-summary/3");
+test("V7: the summary format is kickinpon-usage-summary/4 and the public word is AI use review", () => {
+  assert.equal(FORMAT, "kickinpon-usage-summary/4");
   assert.match(read(skill), /^# Kickinpon AI use review$/m);
   if (has("README.md")) assert.ok(read("README.md").includes("## AI use review"));
 });
@@ -508,4 +512,157 @@ test("AU9: the third-party command is the fixed one", () => {
   assert.deepEqual(lines, ["npx tokscale@4.27.2 models --json --offline --group-by client,session,model"]);
   assert.doesNotMatch(text, /tokscale\S* (login|submit|sync)/);
   assert.match(text, /only if the user agrees, separately, to run a third-party program/);
+});
+
+// ───── INC-64: AV1-AV7 ─────
+
+// The bytes of a made-up protobuf message: a number becomes a varint, a text, bytes or a list of fields a part with its length.
+const varint = (n) => { const out = []; while (n > 127) { out.push((n % 128) | 128); n = Math.floor(n / 128); } return [...out, n]; };
+const proto = (...fields) => Buffer.concat(fields.map(([number, value]) => {
+  // -1 is written as ten bytes, the number just below 2^64.
+  if (value === -1) return Buffer.from([...varint(number * 8), ...Array(9).fill(255), 1]);
+  if (typeof value === "number") return Buffer.from([...varint(number * 8), ...varint(value)]);
+  const bytes = Array.isArray(value) ? proto(...value) : Buffer.from(value);
+  return Buffer.concat([Buffer.from([...varint(number * 8 + 2), ...varint(bytes.length)]), bytes]);
+}));
+
+/** Antigravity: conversation a changes models, was shortened once and starts subagent b; c is a copy of a with one answer of its own; d ended before the period; e, in the folder of another app, is a copy of c, next to a second file of b. */
+function antigravitySample(sqlite) {
+  const home = newDir("antigravity");
+  const app = join(home, "antigravity");
+  const dir = join(app, "conversations");
+  const other = join(home, "antigravity-ide", "conversations");
+  for (const d of [dir, other]) mkdirSync(d, { recursive: true });
+  const seconds = (minute) => [[1, at(minute) / 1000]];
+  const usage = (id, input) => [[2, input], [3, 20], [5, 1000], [9, 15], [10, 5], [11, id]];
+  const answer = (id, model, input, step, more = [], minute = null) => proto([1, [[4, usage(id, input)], ...(minute === null ? [] : [[9, [[4, seconds(minute)]]]]), [19, model], [21, model], ...more]], [2, Buffer.from(varint(step))]);
+  const make = (id, about, answers, steps, folder = dir) => {
+    const db = new sqlite.DatabaseSync(join(folder, `${id}.db`));
+    db.exec("CREATE TABLE gen_metadata (idx INTEGER, data BLOB); CREATE TABLE steps (idx INTEGER, step_type INTEGER, metadata BLOB, step_payload BLOB); CREATE TABLE trajectory_metadata_blob (data BLOB)");
+    answers.forEach((a, i) => db.prepare("INSERT INTO gen_metadata VALUES (?,?)").run(i, a));
+    steps.forEach(([idx, type, meta, payload]) => db.prepare("INSERT INTO steps VALUES (?,?,?,?)").run(idx, type, meta, payload ?? null));
+    db.prepare("INSERT INTO trajectory_metadata_blob VALUES (?)").run(proto(...about));
+    db.close();
+  };
+  const ask = (idx, minute, text) => [idx, 14, proto([1, seconds(minute)]), proto([19, [[2, `<USER_REQUEST>${text}</USER_REQUEST>`]]])];
+  const planner = (idx, minute) => [idx, 15, proto([1, seconds(minute)])];
+  const failed = [17, [[2, [[2, 7]]], [5, 1]]];
+  const answersOfA = [answer("r1", "model-a", 100, 1), answer("r1", "model-a", 100, 1), answer("r2", "model-b", 200, 300, [failed], 3)];
+  const stepsOfA = [ask(0, 0, `Fix the login ${secret}`), planner(1, 1), [2, 23, proto([1, seconds(2)], [9, [[2, 50], [3, 5]]])], planner(300, 3)];
+  make("a", [[7, secret]], answersOfA, stepsOfA);
+  const b = [[[5, "a"], [8, [[1, "helper"]]]], [answer("r3", "model-b", 400, 1)], [ask(0, 4, "written by the parent"), planner(1, 4)]];
+  make("b", ...b);
+  // The answer c adds names its model by the shown name only, and one of its token fields holds -1.
+  const own = proto([1, [[4, [[2, 10], [3, 20], [5, 1000], [4, -1], [11, "r4"]]], [21, "model-a"]]], [2, Buffer.from(varint(301))]);
+  const answersOfC = [...answersOfA, own];
+  const stepsOfC = [...stepsOfA, planner(301, 5), ask(302, 5, "Another way")];
+  make("c", [[5, "a"], [8, [[11, 1]]]], answersOfC, stepsOfC);
+  make("e", [[5, "c"], [8, [[11, 1]]]], answersOfC, stepsOfC, other);
+  make("b", ...b, other);
+  make("d", [[7, "x"]], [answer("r5", "model-a", 99999, 1)], [ask(0, -90000, "Old"), planner(1, -90000)]);
+  const store = new sqlite.DatabaseSync(join(app, "conversation_summaries.db"));
+  store.exec("CREATE TABLE conversation_summaries (conversation_id TEXT, title TEXT, parent_conversation_id TEXT)");
+  store.prepare("INSERT INTO conversation_summaries VALUES (?,?,?)").run("a", `Login ${secret}`, null);
+  store.close();
+  return { dir, other };
+}
+
+test("AV1: amount, way of paying and renewal date are asked in one question before the report; no answer is written as not stated", () => {
+  const text = read(skill);
+  const part = between(text, "**Ask about payment before anything is written.**", "## Step 2");
+  includesAll(part, ["in one message", "what it costs", "how it is paid", "when it renews", "Do not go on to Step 2 before the user has answered or said that they do not know.", "\"not stated by the user\""], "the payment question");
+});
+
+test("AV2: a paid tool gets its four facts side by side, and the user decides", () => {
+  const part = between(read(skill), "**Paid tools: what the user can do now.**", "**Order.**");
+  includesAll(part, ["what it costs", "how often it was used", "when it renews", "where the plan is changed or cancelled", "Do not write that they should cancel", "The user decides."], "paid tools");
+});
+
+test("AV3: long conversations and subagents are looked at, suggestions go by share, and small ones share one line", () => {
+  const text = read(skill);
+  includesAll(between(text, "**Long conversations and subagents.**", "**Order.**"), ["`conversations.longest`", "`conversations.subagents`", "Start a new conversation", "fewer subagents", "compare", "Do not name a saving"], "long conversations");
+  includesAll(between(text, "**Order.**", "## Step 4"), ["largest share of the counted use first", "less than one twentieth", "in one line together", "no figure"], "the order");
+});
+
+test("AV4: a small program comes with a message for the user's own agent; the review writes no program", () => {
+  const part = between(read(skill), "- **Small program**", "- **Leave as is**");
+  includesAll(part, ["a message the user can send to their own agent", "input", "output", "how to check", "the review does not include building it"], "small program");
+  assert.ok(!read(skill).includes("it needs someone who can write one"));
+});
+
+test("AV5: prices only for what the user pays for; no run on record is said plainly; credits are checked per vendor", () => {
+  const text = read(skill);
+  includesAll(text, ["Only for the subscriptions the user pays for and the models they pay for per use", "the maker's own price first", "no record of anyone having tried it", "Check each vendor on its own"], "prices and evidence");
+  assert.match(read("skills/kickinpon-audit/references/usage-records.md"), /GitHub Copilot[^\n]*1 credit = USD 0\.01/);
+});
+
+test("AV6, AV7: Antigravity gives the models, conversations, tokens and subagents written down beforehand", async () => {
+  const sqlite = loadSqlite();
+  const without = newDir();
+  writeFileSync(join(without, "a.db"), "");
+  assert.match((await summarize({ only: ["antigravity"], dirs: { antigravity: without }, sqlite: null })).sources[0].notRead, /needs Node 22\.13 or later/);
+  if (!sqlite) return;
+  const { dir, other } = antigravitySample(sqlite);
+  const dirs = { antigravity: dir };
+  const run = (more) => summarize({ only: ["antigravity"], dirs, days: 30, now: sampleNow, ...more });
+  const s = await run();
+  // a: 1120, 1220 + 7 of a failed attempt, 55 for shortening; b: 1420; c: 1030.
+  assert.deepEqual(totals(s), { "model-a": 1120 + 55 + 1030, "model-b": 1227 + 1420 });
+  assert.deepEqual([s.sources[0].notRead, s.sources[0].userPrompts, s.sources[0].tested], [null, 2, "made-up samples only"]);
+  assert.deepEqual([s.conversations.count, s.conversations.totalTokens, s.conversations.subagents], [2, 4852, { count: 1, tokens: 1420, share: 0.293, notKnownFor: [] }]);
+  assert.deepEqual(s.conversations.longest.map((c) => [c.tokens, c.share, c.subagents]), [[3822, 0.788, { count: 1, tokens: 1420 }], [1030, 0.212, { count: 0, tokens: 0 }]]);
+  for (const p of ["ACME", "hunter2", "/Users/x", "Fix the login", "Login"]) assert.ok(!JSON.stringify({ ...s, sources: [] }).includes(p), p);
+  assert.deepEqual((await run({ titles: true })).titles.list.map((t) => t.title.slice(0, 11)).sort(), ["Another way", "Login ACME-"]);
+  // The same conversations again, copied to the folder of another app: nothing counts twice.
+  const both = await run({ dirs: { antigravity: [dir, other] } });
+  assert.deepEqual([totals(both), both.conversations, both.sources[0].userPrompts], [totals(s), s.conversations, 2]);
+  // An older conversation in a .pb file is named as not read; the rest is still counted.
+  writeFileSync(join(dir, "f.pb"), "x");
+  const later = await run({ now: undefined, days: 100000 });
+  assert.match(later.sources[0].notRead, /\.pb files, which this script cannot read/);
+  assert.equal(later.conversations.count, 3);
+});
+
+test("AV6: compressed Codex logs count like plain ones, once when both exist; an older Node and a broken file are named", async () => {
+  const line = (minute, input) => JSON.stringify({ timestamp: isoAt(minute), type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, output_tokens: 0 } } } }) + "\n";
+  const start = JSON.stringify({ timestamp: isoAt(0), type: "turn_context", payload: { model: "model-a" } }) + "\n" + line(1, 100);
+  const dir = newDir();
+  writeFileSync(join(dir, "rollout-c.jsonl.zst"), "x");
+  const run = (more) => summarize({ codexDir: dir, only: ["codex"], days: 30, now: sampleNow, ...more });
+  const old = await run({ unzstd: null });
+  assert.match(old.sources[0].notRead, /needs Node 22\.15 or later/);
+  assert.deepEqual(old.models, []);
+  if (!zlib.zstdCompressSync) return;
+  assert.match((await run()).sources[0].notRead, /could not be read to its end/);
+  // Two compressed parts in one file, as after a conversation was taken up again.
+  writeFileSync(join(dir, "rollout-c.jsonl.zst"), Buffer.concat([zlib.zstdCompressSync(start), zlib.zstdCompressSync(line(2, 350))]));
+  const s = await run();
+  assert.deepEqual([totals(s), s.sources[0].notRead, s.conversations.count], [{ "model-a": 350 }, null, 1]);
+  assert.match(s.sources[0].tested, /compressed logs on made-up samples only/);
+  // A log that was cut off, in its last part or inside the first one, is named, with the numbers that could be read.
+  const whole = zlib.zstdCompressSync(start + Array.from({ length: 400 }, (_, i) => line(2, 100 + i)).join(""));
+  for (const cut of [Buffer.concat([zlib.zstdCompressSync(start), whole.subarray(0, whole.length - 1)]), whole.subarray(0, whole.length >> 1), whole.subarray(0, 3)]) {
+    writeFileSync(join(dir, "rollout-c.jsonl.zst"), cut);
+    assert.match((await run()).sources[0].notRead, /could not be read to its end/);
+  }
+  writeFileSync(join(dir, "rollout-c.jsonl"), start + line(2, 350));
+  assert.deepEqual(totals(await run()), { "model-a": 350 });
+});
+
+test("AV7: subagents of Claude Code count with their conversation", async () => {
+  const dir = newDir();
+  const answer = (id, minute, more) => ({ type: "assistant", sessionId: "s", timestamp: isoAt(minute), message: { id, model: "model-a", content: [], usage: { input_tokens: 100, output_tokens: 0 } }, ...more });
+  writeFileSync(join(dir, "s.jsonl"), jsonLines([answer("1", 0)]));
+  mkdirSync(join(dir, "s", "subagents"), { recursive: true });
+  for (const n of [1, 2]) writeFileSync(join(dir, "s", "subagents", `agent-${n}.jsonl`), jsonLines([answer(`h${n}`, n, { isSidechain: true, agentId: `x${n}` })]));
+  const s = await summarize({ claudeDir: dir, only: ["claude-code"], now: sampleNow });
+  assert.deepEqual([s.conversations.count, s.conversations.subagents], [1, { count: 2, tokens: 200, share: 0.667, notKnownFor: [] }]);
+  // The records of Codex do not tell subagents apart: not known, which is not 0.
+  const codexDir = newDir();
+  writeFileSync(join(codexDir, "rollout-x.jsonl"), jsonLines([{ timestamp: isoAt(0), type: "turn_context", payload: { model: "model-a" } }, { timestamp: isoAt(1), type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: 100, output_tokens: 0 } } } }]));
+  const codex = await summarize({ codexDir, only: ["codex"], now: sampleNow });
+  assert.deepEqual([codex.conversations.subagents, codex.conversations.longest[0].subagents], [null, null]);
+  const mixed = await summarize({ claudeDir: dir, codexDir, only: ["claude-code", "codex"], now: sampleNow });
+  assert.deepEqual(mixed.conversations.subagents, { count: 2, tokens: 200, share: 0.5, notKnownFor: ["codex"] });
+  includesAll(between(read(skill), "**Long conversations and subagents.**", "**Order.**"), ["`notKnownFor`", "never 0"], "subagents that are not known");
 });

@@ -1,4 +1,4 @@
-// S5 (Kick-inPon Incrementslist, INC-23): the live describe and report_options match the snapshots in full (INC-34), every GET example in http.md works,
+// S5 (Kick-inPon Incrementslist, INC-23): the live describe and report_options match the snapshots in full (INC-34), every GET example in the library skill works,
 // and the agent skills index on kickinpon.com serves this repository's skill byte for byte (INC-38).
 // Run: npm run check:live. Needs network. Only keyless read operations are called: nothing is registered or written, ask_for_help is never called.
 // KICKINPON_BASE (optional) points the check at another deployment of the same API, for example a local build.
@@ -9,6 +9,13 @@ import { gunzipSync } from "node:zlib";
 import { apiBase, describeSnapshot, exampleCalls, frontmatter, read, reportOptionsSnapshot } from "./lib/skill-files.mjs";
 
 const base = (process.env.KICKINPON_BASE ?? apiBase).replace(/\/$/, "");
+// The skills on the site and their files, in the order of the skills index.
+const indexedSkills = {
+  kickinpon: ["SKILL.md", "references/clients.md"],
+  "kickinpon-library": ["SKILL.md", "references/access.md", "references/clients.md", "references/fields.md", "references/help.md", "references/mcp.md"],
+  "kickinpon-audit": ["SKILL.md", "references/clients.md", "references/usage-records.md", "scripts/more-records.mjs", "scripts/usage-summary.mjs"],
+  "kickinpon-process-review": ["SKILL.md", "references/clients.md", "references/example-report.md"],
+};
 const failures = [];
 const fail = (message) => {
   failures.push(message);
@@ -51,9 +58,9 @@ else {
   else console.log("ok   report_options matches the snapshot (full content)");
 }
 
-// 3. every GET example in http.md answers 200 with JSON
-const gets = exampleCalls("skills/kickinpon/references/http.md").filter((c) => c.method === "GET");
-if (gets.length === 0) fail("http.md has no GET examples");
+// 3. every GET example in the library skill answers 200 with JSON
+const gets = indexedSkills["kickinpon-library"].flatMap((f) => exampleCalls(`skills/kickinpon-library/${f}`)).filter((c) => c.method === "GET");
+if (gets.length === 0) fail("the library skill has no GET examples");
 for (const call of gets) {
   const url = call.url.replace(apiBase, base);
   const res = await getJson(url);
@@ -64,11 +71,6 @@ for (const call of gets) {
 // 4. the skills index on kickinpon.com (Kick-inPon INC-38, INC-44): for each skill, the digest is the SHA-256 of the live
 //    archive, and the archive and the plain files are byte-identical to skills/<name>/ here. A difference means Kick-inPon's
 //    copy needs a sync PR.
-const indexedSkills = {
-  kickinpon: ["SKILL.md", "references/clients.md", "references/http.md", "references/mcp.md"],
-  "kickinpon-audit": ["SKILL.md", "references/clients.md", "references/usage-records.md", "scripts/more-records.mjs", "scripts/usage-summary.mjs"],
-  "kickinpon-process-review": ["SKILL.md", "references/clients.md", "references/example-report.md"],
-};
 const origin = new URL(base).origin;
 const getBytes = async (url) => {
   const res = await fetch(url, { headers: { "user-agent": "kickinpon-skill-check" } });
