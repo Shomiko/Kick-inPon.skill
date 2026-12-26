@@ -113,7 +113,7 @@ Section 7 is this note, in the user's language. Do not add a list of questions f
 
 > This report only arranges what you wrote and shows which forms of automation exist. It is not professional advice. Before you decide, consult a professional in business processes; for tax, accounting, contracts or employment, consult an accountant or a lawyer.
 
-Install nothing during the review. If the user later picks an item, ask first, then install it the way its source describes. If the source gives no install steps, tell the user so and leave it there.
+Install nothing during the review. If the user later picks an item, ask first, then install it the way its source describes; the `kickinpon-library` skill covers this. If the source gives no install steps, tell the user so and leave it there.
 
 ## Step 5: Give the user the report
 

@@ -3,28 +3,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { allOperations, describeSnapshot, reportOptionsSnapshot, exampleCalls, frontmatter, has, operationNames, present, read, root, skillFiles } from "./lib/skill-files.mjs";
 
 // What describe lists under mechanism.operations (Kick-inPon INC-34).
 const mechanismInDescribe = ["list_shelves", "browse_shelf", "find_for_task", "find_workflows", "fetch_workflow", "get_item", "get_deliverable", "get_attempts", "register_agent", "ask_for_help", "help_status"];
-// What the skill must teach (S3).
-const mechanism = ["list_shelves", "browse_shelf", "find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "ask_for_help", "help_status"];
+// What the library skill must teach (S3, SK3): finding and taking in SKILL.md, problem reports in references/help.md.
+const mechanism = ["list_shelves", "browse_shelf", "find_for_task", "get_item", "fetch_workflow"];
+const reporting = ["ask_for_help", "help_status", "register_agent"];
 const notTaught = ["save_chain", "record_install", "submit_report", "chain_changes"];
 const mainOps = operationNames();
 const allOps = allOperations().map((o) => o.name);
 const opSpec = new Map(allOperations().map((o) => [o.name, o]));
 const skillMds = skillFiles().filter((f) => basename(f) === "SKILL.md");
-const mainSkill = "skills/kickinpon/SKILL.md";
+// The entry says what Kickinpon does and names the other skills; the library skill teaches the operations (INC-62).
+const entrySkill = "skills/kickinpon/SKILL.md";
+const librarySkill = "skills/kickinpon-library/SKILL.md";
+const libraryFile = (name) => `skills/kickinpon-library/references/${name}.md`;
+const subSkills = ["kickinpon-library", "kickinpon-audit", "kickinpon-process-review"];
 // Text an agent or a visitor reads: the skill and the README.
 const textFiles = () => [...skillFiles().filter((f) => f.endsWith(".md")), ...present("README.md")];
 
 test("the snapshot is a describe document with the fetch and help mechanism", () => {
   assert.ok(mainOps.includes("describe"));
   assert.deepEqual(describeSnapshot.mechanism?.operations, mechanismInDescribe);
-  for (const op of mechanism) assert.ok(mainOps.includes(op), `snapshot operations lack ${op}`);
+  for (const op of [...mechanism, "find_workflows", "get_deliverable", "ask_for_help", "help_status"]) assert.ok(mainOps.includes(op), `snapshot operations lack ${op}`);
   assert.ok(allOps.includes("register_agent"), "snapshot lacks register_agent");
-  assert.ok(skillMds.includes(mainSkill));
+  assert.deepEqual(skillMds.map((f) => basename(dirname(f))).sort(), ["kickinpon", ...subSkills].sort());
 });
 
 // ───── S1 ─────
@@ -55,8 +60,10 @@ const responseWords = [
   "free_with_paid_parts", "third_party_costs", "in_card",
   "original_description", "without_purpose",
 ];
+// Values inside a card, which describe does not list.
+const cardValues = ["not_in_source"];
 function knownWords() {
-  const known = new Set([...allOps, ...responseWords]);
+  const known = new Set([...allOps, ...responseWords, ...cardValues]);
   for (const op of allOperations()) {
     for (const p of op.params) {
       known.add(p.name);
@@ -107,15 +114,52 @@ test("S2: every example passes all required parameters and uses the right method
   }
 });
 
-test("S2: http.md has an example for describe, the mechanism operations and register_agent", () => {
-  const shown = new Set(exampleCalls("skills/kickinpon/references/http.md").map((c) => c.op));
-  for (const op of [...mainOps, "register_agent"]) assert.ok(shown.has(op), `http.md has no example for ${op}`);
+test("S2: the library skill has an example for the shelf list, a shelf, the search, one item and the problem report", () => {
+  const shown = new Set(skillFiles().filter((f) => f.startsWith("skills/kickinpon-library/")).flatMap(exampleCalls).map((c) => c.op));
+  for (const op of ["list_shelves", "browse_shelf", "find_for_task", "get_item", "register_agent", "ask_for_help"]) assert.ok(shown.has(op), `no example for ${op}`);
 });
 
 // ───── S3 ─────
-test("S3: the skill teaches list_shelves, browse_shelf, find_for_task, find_workflows, fetch_workflow, get_deliverable, ask_for_help, help_status", () => {
-  const skill = read(mainSkill);
-  for (const op of mechanism) assert.ok(skill.includes(`\`${op}\``), `SKILL.md never names ${op}`);
+test("S3, SK3: the library skill teaches finding and taking, and says when to stop", () => {
+  const skill = read(librarySkill);
+  for (const op of mechanism) assert.ok(skill.includes(op), `SKILL.md never names ${op}`);
+  assert.ok(skill.includes("skip `describe`, the full manual"), "describe is not needed first");
+  assert.ok(skill.includes("Then stop, even if you can think of more words: tell the user you found no fitting item in the library"), "where the search ends");
+  assert.ok(skill.includes("Never call an item free because no cost is listed."), "a cost that is not stated");
+});
+
+test("SK4: problem reports and the key are only in the library's help.md and mcp.md", () => {
+  const allowed = [libraryFile("help"), libraryFile("mcp")];
+  for (const file of skillFiles().filter((f) => /^skills\/kickinpon(-library)?\//.test(f) && !allowed.includes(f))) {
+    for (const word of [...reporting, "KICKINPON_AGENT_KEY", ".kickinpon/agent-key"]) assert.ok(!read(file).includes(word), `${file} mentions ${word}`);
+  }
+  const help = read(libraryFile("help"));
+  for (const op of reporting) assert.ok(help.includes(op), `help.md never names ${op}`);
+  // PB-63 item 3: what a report leaves out
+  assert.ok(help.includes("**Leave the user out.** Write only about the item and the environment: no names, business, customers, projects, file paths, secrets or words from the user's requests. Remove these from error text too."));
+});
+
+test("SK2: the entry names three things and three skills, gives the address pattern, and no operation or key", () => {
+  const skill = read(entrySkill);
+  for (const [title, name] of [["Find tools and build workflows", "kickinpon-library"], ["Audit how the user uses AI", "kickinpon-audit"], ["Diagnose a business process", "kickinpon-process-review"]]) {
+    assert.ok(skill.includes(`**${title}**: \`${name}\`.`), name);
+  }
+  assert.ok(skill.includes("`https://kickinpon.com/.well-known/agent-skills/NAME/SKILL.md`"));
+  for (const op of allOps) assert.ok(!new RegExp(`\\b${op}\\b`).test(skill), `the entry names ${op}`);
+  assert.doesNotMatch(skill, /agent[ _-]key/i);
+});
+
+test("SK7: no link to a file a skill does not have; the two reviews point at the library skill", () => {
+  for (const file of skillFiles().filter((f) => f.endsWith(".md"))) {
+    const text = read(file);
+    assert.doesNotMatch(text, /kickinpon\/references\//, file);
+    for (const m of text.matchAll(/\]\((?!https?:|#)([^)\s]+)\)/g)) assert.ok(has(join(dirname(file), m[1])), `${file}: ${m[1]} does not exist`);
+  }
+  for (const name of ["kickinpon-audit", "kickinpon-process-review"]) {
+    const text = read(`skills/${name}/SKILL.md`);
+    assert.ok(text.includes("`kickinpon-library` skill"), name);
+    assert.ok(!text.includes("`kickinpon` skill"), name);
+  }
 });
 
 test("S3: no save_chain, record_install, submit_report, chain_changes in the skill or README", () => {
@@ -132,22 +176,10 @@ test("S3: no 'official' except the source name Official MCP Registry", () => {
   }
 });
 
-test("SKILL.md steps name the operations in order: describe, shelf list, catalogue, find by task, find, fetch, get deliverable, register, ask for help, help status", () => {
-  const full = read(mainSkill);
-  const text = full.slice(full.indexOf("## Step 1"));
-  const at = (op) => {
-    const i = text.indexOf(`\`${op}\``);
-    assert.ok(i >= 0, `SKILL.md never names ${op}`);
-    return i;
-  };
-  const order = ["describe", "list_shelves", "browse_shelf", "find_for_task", "find_workflows", "fetch_workflow", "get_deliverable", "register_agent", "ask_for_help", "help_status"];
-  for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `SKILL.md must name ${order[i - 1]} before ${order[i]}`);
-});
+// Kickinpon URLs: only the agent entry, the address of the skill files, and the feedback page the user may open (Kick-inPon INC-57, INC-58)
+const allowedUrl = (u) => u === "https://kickinpon.com/mcp" || u === "https://kickinpon.com/llms.txt" || u === "https://kickinpon.com/.well-known/agent-skills/NAME/SKILL.md" || u.startsWith("https://kickinpon.com/api/agent/v1/") || /^https:\/\/kickinpon\.com\/feedback\?from=(audit|process-review|help)$/.test(u);
 
-// Kickinpon URLs: only the agent entry, and the feedback page the user may open (Kick-inPon INC-57, INC-58)
-const allowedUrl = (u) => u === "https://kickinpon.com/mcp" || u === "https://kickinpon.com/llms.txt" || u.startsWith("https://kickinpon.com/api/agent/v1/") || /^https:\/\/kickinpon\.com\/feedback\?from=(audit|process-review|help)$/.test(u);
-
-test("kickinpon URLs in the skill are only /mcp, /api/agent/v1/…, /llms.txt and the feedback page", () => {
+test("kickinpon URLs in the skill are only /mcp, /api/agent/v1/…, /llms.txt, the skill files and the feedback page", () => {
   for (const file of skillFiles()) {
     for (const m of read(file).matchAll(/[a-z]+:\/\/[^\s)"'`<>]*kickinpon\.com[^\s)"'`<>]*/gi)) {
       const url = m[0].replace(/[.,;:]+$/, "");
@@ -188,45 +220,41 @@ test("no agent key in the repository; the skill names the key file and env var",
     }
     assert.doesNotMatch(text, /kpa_[A-Za-z0-9_-]{16,}/, `${file} contains something that looks like an agent key`);
   }
-  const skill = read(mainSkill);
-  assert.ok(skill.includes("~/.kickinpon/agent-key"), "SKILL.md must name ~/.kickinpon/agent-key");
-  assert.ok(skill.includes("KICKINPON_AGENT_KEY"), "SKILL.md must name KICKINPON_AGENT_KEY");
+  const help = read(libraryFile("help"));
+  assert.ok(help.includes("~/.kickinpon/agent-key"), "help.md must name ~/.kickinpon/agent-key");
+  assert.ok(help.includes("KICKINPON_AGENT_KEY"), "help.md must name KICKINPON_AGENT_KEY");
 });
 
 // ───── Kick-inPon INC-28 / INC-31 (PO 2026-12-16): task query first, take by retrieve, open kinds only ─────
 const openKinds = (describeSnapshot.deliveries?.kinds ?? []).filter((k) => k.supported).map((k) => k.kind);
 const closedKinds = (describeSnapshot.deliveries?.kinds ?? []).filter((k) => !k.supported).map((k) => k.kind);
 
-test("positioning: the description names components and workflows, find_for_task, get_item and fetch_workflow", () => {
-  const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1] ?? "";
-  for (const word of ["component", "workflow", "list_shelves", "browse_shelf", "find_for_task", "get_item", "fetch_workflow"]) assert.ok(description.includes(word), `description lacks ${word}`);
-  assert.ok(!/workflow library/i.test(description), "the description still calls Kickinpon a workflow library");
+test("positioning: the library's description names what it finds; the entry's says when to start there", () => {
+  const description = (file) => frontmatter(read(file)).find(([k]) => k === "description")?.[1] ?? "";
+  for (const word of ["tool", "skill", "MCP server", "script", "workflow", "no key"]) assert.ok(description(librarySkill).includes(word), `description lacks ${word}`);
+  for (const word of ["Start here", "ready-made tool", "spend less on AI", "could be automated"]) assert.ok(description(entrySkill).includes(word), `description lacks ${word}`);
 });
 
 // Kick-inPon INC-47 (PO 2026-12-20): find_for_task takes POST, and GET for clients that cannot POST.
-test("find_for_task: POST first, GET for clients that cannot POST", () => {
-  const skill = read(mainSkill);
-  assert.match(skill, /`find_for_task` takes `POST` with a JSON body; a client that cannot send `POST` may send it as `GET`/);
-  const http = read("skills/kickinpon/references/http.md");
-  assert.match(http, /`find_for_task` is best sent as `POST`, so the task text stays out of the URL/);
-  const calls = [...exampleCalls("skills/kickinpon/references/http.md"), ...exampleCalls("skills/kickinpon/references/mcp.md")];
-  const task = calls.filter((c) => c.op === "find_for_task");
-  assert.ok(task.filter((c) => c.method === "POST").length >= 2, "POST examples of find_for_task in http.md");
-  assert.equal(task.filter((c) => c.method === "GET").length, 1, "one GET example of find_for_task, in the GET only section");
-  assert.ok(http.indexOf("## GET only") >= 0 && http.indexOf("## GET only") < http.indexOf("find_for_task?task="));
+test("find_for_task: shown as POST; GET only for clients that can only open URLs", () => {
+  const task = exampleCalls(librarySkill).filter((c) => c.op === "find_for_task");
+  assert.ok(task.length > 0 && task.every((c) => c.method === "POST"));
+  const access = read(libraryFile("access"));
+  assert.ok(access.includes("**You can only open URLs**") && access.includes("/api/agent/v1/find_for_task?task=read+PDF&count=5"));
+  assert.ok(access.includes("Use POST when you can: it keeps the search words out of the address."));
   assert.equal(describeSnapshot.operations.find((o) => o.name === "find_for_task")?.http.method, "POST");
 });
 
-// Kick-inPon INC-47 E10: the "Ways in" sentences in the skills and the README are describe.start's, word for word.
-test("E10 Ways in: the skills and the README carry describe.start's sentences verbatim", () => {
+// Kick-inPon INC-47 E10, as set by INC-62 SK5: the audit skill and the README carry describe.start's sentences word for
+// word; the entry and the library skill use their own short sentences.
+test("E10 Ways in: the audit skill and the README carry describe.start's sentences verbatim", () => {
   const ways = Object.fromEntries(describeSnapshot.start.ways.map((w) => [w.code, w]));
   assert.deepEqual(Object.keys(ways), ["mcp_client", "claude_ai_connector", "http_post", "get_only", "skills_without_github", "claude_ai_skill_upload", "python_urllib", "host_allowlist"]);
-  for (const file of [mainSkill, "skills/kickinpon-audit/SKILL.md"]) {
-    for (const code of ["get_only", "python_urllib", "host_allowlist"]) {
-      assert.ok(read(file).includes(`- **${ways[code].when}** ${ways[code].do}`), `${file}: ${code}`);
-    }
+  for (const code of ["get_only", "python_urllib", "host_allowlist"]) {
+    assert.ok(read("skills/kickinpon-audit/SKILL.md").includes(`- **${ways[code].when}** ${ways[code].do}`), code);
   }
-  assert.ok(read("skills/kickinpon/references/http.md").includes(`**${ways.get_only.when}** ${ways.get_only.do}`), "http.md: get_only");
+  const access = read(libraryFile("access"));
+  for (const phrase of ["You can only open URLs", "code 1010", "ask the user to allow `kickinpon.com`"]) assert.ok(access.includes(phrase), `access.md lacks: ${phrase}`);
   if (!has("README.md")) return;
   // The README carries all eight lines in its marked block, which the sync job copies from the site (INC-52).
   const readme = read("README.md");
@@ -237,32 +265,23 @@ test("E10 Ways in: the skills and the README carry describe.start's sentences ve
   }
 });
 
-// Kick-inPon INC-49 L10 (PB-57): the first step teaches the shelf list and the catalogue; "How to walk the shelves" is describe.walk's, word for word.
-test("L10 shelves first: SKILL.md carries describe.walk verbatim, before find_for_task; http.md shows both operations as GET", () => {
-  const skill = read(mainSkill);
-  const step2 = skill.slice(skill.indexOf("## Step 2"), skill.indexOf("## Step 3"));
-  assert.ok(step2.includes(describeSnapshot.walk.title));
-  for (const line of describeSnapshot.walk.lines) assert.ok(step2.includes(`- ${line}\n`), `SKILL.md lacks the walk line: ${line.slice(0, 60)}`);
-  assert.ok(step2.indexOf("`list_shelves` (GET") < step2.indexOf("`browse_shelf` (GET") && step2.indexOf("`browse_shelf` (GET") < step2.indexOf("`find_for_task` (POST"));
-  assert.doesNotMatch(skill, /your task as plain text|send the task as plain text/i, "the old whole-task wording is gone");
-  const first = skill.slice(skill.indexOf("What you do with it:"), skill.indexOf("2. **Take**"));
-  assert.ok(first.includes("`list_shelves`") && first.includes("`browse_shelf`"), "the first thing to do names the shelf list and the catalogue");
-  const calls = exampleCalls("skills/kickinpon/references/http.md");
-  for (const op of ["list_shelves", "browse_shelf"]) assert.ok(calls.some((c) => c.op === op && c.method === "GET"), `http.md has a GET example for ${op}`);
+// Kick-inPon INC-49 L10 (PB-57), as set by INC-62 SK5: shelves first, in the skill's own words.
+test("L10 shelves first: the library skill shows both shelf operations as GET before the search", () => {
+  const skill = read(librarySkill);
+  const find = skill.slice(skill.indexOf("## 1. Find"), skill.indexOf("## 2. Open and check"));
+  assert.ok(find.indexOf("`list_shelves`") >= 0 && find.indexOf("`list_shelves`") < find.indexOf("`browse_shelf`") && find.indexOf("`browse_shelf`") < find.indexOf("find_for_task"));
+  const calls = exampleCalls(librarySkill);
+  for (const op of ["list_shelves", "browse_shelf"]) assert.ok(calls.some((c) => c.op === op && c.method === "GET"), `a GET example for ${op}`);
   assert.deepEqual(describeSnapshot.mechanism.operations.slice(0, 3), ["list_shelves", "browse_shelf", "find_for_task"]);
 });
 
-test("taking follows retrieve: get_item for a component, fetch_workflow for a workflow, get_deliverable for acceptance and replacement, with examples", () => {
-  const skill = read(mainSkill);
-  const step3 = skill.slice(skill.indexOf("## Step 3"), skill.indexOf("## Step 4"));
-  assert.ok(step3.includes("`retrieve` = `get_item`") && step3.includes("`retrieve` = `fetch_workflow`") && step3.includes("`retrieve` = `get_deliverable`"), "Step 3 routes by retrieve");
-  for (const k of describeSnapshot.deliveries.kinds.filter((x) => x.supported)) assert.ok(step3.includes(`\`${k.retrieve}\``), k.kind);
-  const calls = [...exampleCalls("skills/kickinpon/references/http.md"), ...exampleCalls("skills/kickinpon/references/mcp.md")];
-  for (const op of ["get_item", "fetch_workflow", "get_deliverable"]) {
-    assert.ok(calls.some((c) => c.op === op && c.via !== "mcp"), `http.md has an example for ${op}`);
-    assert.ok(calls.some((c) => c.op === op && c.via === "mcp"), `mcp.md has an example for ${op}`);
-  }
-  assert.match(skill, /never have to take a whole workflow/);
+test("taking follows retrieve: get_item for a component, fetch_workflow for a workflow, get_deliverable for the sheets and notes of a step", () => {
+  const skill = read(librarySkill);
+  assert.ok(skill.includes("Open a component with `get_item` and a workflow with `fetch_workflow`") && skill.includes("under `retrieve`"));
+  assert.ok(read(libraryFile("fields")).includes("Open them with `get_deliverable`."));
+  const calls = exampleCalls(libraryFile("mcp"));
+  for (const op of ["get_item", "fetch_workflow", "get_deliverable"]) assert.ok(calls.some((c) => c.op === op && c.via === "mcp"), `mcp.md has an example for ${op}`);
+  assert.match(skill, /One piece is enough/);
 });
 
 test("only open delivery kinds are introduced", () => {
@@ -275,7 +294,7 @@ test("only open delivery kinds are introduced", () => {
 test("the Tessl plugin description is the SKILL.md description", () => {
   // The plugin file belongs to this repository (the Tessl listing); the skill originals in Kick-inPon do not carry it.
   if (!has("skills/kickinpon/.tessl-plugin/plugin.json")) return;
-  const description = frontmatter(read(mainSkill)).find(([k]) => k === "description")?.[1];
+  const description = frontmatter(read(entrySkill)).find(([k]) => k === "description")?.[1];
   const plugin = JSON.parse(read("skills/kickinpon/.tessl-plugin/plugin.json"));
   assert.equal(plugin.description, description);
 });
@@ -284,7 +303,7 @@ test("the Tessl plugin description is the SKILL.md description", () => {
 const clientCheck = (file) => read(file).split("\n").find((l) => l.startsWith("**Check your client first.**"));
 
 test("BL1: every skill carries the same client paragraph, the fixed sentence and the same list", () => {
-  const paragraph = clientCheck(mainSkill);
+  const paragraph = clientCheck(entrySkill);
   assert.ok(paragraph?.includes('"Kickinpon\'s skills do not support <client>."'), "the fixed sentence");
   const list = read("skills/kickinpon/references/clients.md");
   for (const file of skillMds) {
@@ -293,11 +312,11 @@ test("BL1: every skill carries the same client paragraph, the fixed sentence and
   }
 });
 
-test("BL2: the paragraph comes before the first step and the first URL, and ends the skill", () => {
+test("BL2: the paragraph comes before the first section and the first URL, and ends the skill", () => {
   for (const file of skillMds) {
     const text = read(file);
     const at = text.indexOf(clientCheck(file));
-    assert.ok(at < text.indexOf("## Step 1") && at < text.indexOf("https://"), file);
+    assert.ok(at >= 0 && at < text.indexOf("\n## ") && at < text.indexOf("https://"), file);
     assert.match(clientCheck(file), /and stop here\./);
   }
 });

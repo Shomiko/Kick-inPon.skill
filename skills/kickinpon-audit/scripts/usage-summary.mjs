@@ -4,22 +4,25 @@
 // holds the readers for the tools other than Claude Code and Codex, for usage tables and for chat exports.
 // It only reads local files and writes local output: it has no network code, and it never copies command
 // arguments, file paths, script names, file contents or tool output into the summary (program names on the PATH are kept). User prompts are included only with --prompts, and conversation titles only with --titles.
-// Node 18+ (22.13+ for the tools that keep a database), no dependencies.
+// Node 18+ (22.13+ for the tools that keep a database, 22.15+ for compressed Codex logs), no dependencies.
 //
-// The summary format is kickinpon-usage-summary/3: it adds more tools, the models of each conversation, --table, --chats and --titles.
+// The summary format is kickinpon-usage-summary/4: it adds Antigravity, compressed Codex logs, and the share of the longest conversations and of subagents.
 // Usage: node usage-summary.mjs [--days 30] [--only NAME,NAME] [--titles] [--prompts] [--schema] [--out FILE] [--dir NAME=DIR]
 //        node usage-summary.mjs --table FILE --model-column NAME --usage-column NAME [--cost-column NAME] [--date-column NAME]
 //        node usage-summary.mjs --chats FILE_OR_FOLDER [--titles]
 // --only reads just the named tools. With --table or --chats and no --only, no tool records are read.
 // --schema adds the structure of the log lines (key names and value types, never values), for fixing the script when a log format changes.
-import { createReadStream, existsSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, createReadStream, existsSync, openSync, readSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { Buffer } from "node:buffer";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 import { defaultDirs, loadSqlite, readChats, readTable, recordFormats } from "./more-records.mjs";
 
-export const FORMAT = "kickinpon-usage-summary/3";
+export const FORMAT = "kickinpon-usage-summary/4";
 const TITLE_CHARS = 100;
 const TITLE_LIMIT = 200;
 const PROMPT_CHARS = 300;
@@ -103,15 +106,16 @@ export function commandShape(simple) {
   return program;
 }
 
-function* walk(dir) {
+function* walk(dir, endings = [".jsonl"]) {
   let names;
   try { names = readdirSync(dir).sort(); } catch { return; }
   for (const name of names) {
     const path = join(dir, name);
     let st;
     try { st = statSync(path); } catch { continue; }
-    if (st.isDirectory()) yield* walk(path);
-    else if (name.endsWith(".jsonl")) yield { path, mtimeMs: st.mtimeMs };
+    if (st.isDirectory()) yield* walk(path, endings);
+    // A log and its compressed copy are the same conversation: the copy is left out.
+    else if (endings.some((e) => name.endsWith(e)) && !(name.endsWith(".zst") && names.includes(name.slice(0, -4)))) yield { path, mtimeMs: st.mtimeMs };
   }
 }
 
@@ -179,19 +183,21 @@ function addCommandLine(state, session, line) {
 
 function conversation(state, session) {
   let c = state.conversations.get(session);
-  if (!c) { c = { turns: 0, tokens: 0, prompts: 0, promptChars: [], models: new Map(), at: null, title: null, firstPrompt: null }; state.conversations.set(session, c); }
+  if (!c) { c = { turns: 0, tokens: 0, prompts: 0, promptChars: [], models: new Map(), helpers: new Map(), at: null, title: null, firstPrompt: null }; state.conversations.set(session, c); }
   return c;
 }
 
 const noteTime = (c, ts) => { if (ts && (!c.at || ts < c.at)) c.at = ts; };
 
-function addTokens(state, model, add, session) {
+/** `helper` names the subagent that used the tokens, when the records tell it apart from the conversation that started it. */
+function addTokens(state, model, add, session, helper) {
   if (session !== undefined) {
     const c = conversation(state, session);
     c.turns += add.turns ?? 0;
     let sum = 0;
     for (const k of ["input", "output", "cacheRead", "cacheWrite"]) sum += add[k] ?? 0;
     c.tokens += sum;
+    if (helper) c.helpers.set(helper, (c.helpers.get(helper) ?? 0) + sum);
     c.models.set(model, (c.models.get(model) ?? 0) + sum);
   }
   const m = state.models.get(model) ?? { turns: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -213,16 +219,77 @@ function addPrompt(state, session, ts, text, withPrompts) {
   if (withPrompts) state.prompts.push({ client: state.client, session, at: ts ?? null, text: t.slice(0, PROMPT_CHARS) });
 }
 
-async function eachLine(path, fn, state) {
-  const rl = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
-  for await (const raw of rl) {
-    if (!raw.trim()) continue;
-    let obj;
-    try { obj = JSON.parse(raw); } catch { state.linesSkipped++; continue; }
-    state.linesRead++;
-    noteSchema(state, obj);
-    try { fn(obj); } catch { state.linesSkipped++; }
+/**
+ * Whether a compressed log is whole. Node's reader gives no error for a file that was cut off, so the sizes written in the
+ * file are followed to its end: a file is a row of parts, and each part a header and blocks (RFC 8878).
+ */
+function isWhole(path) {
+  const { size } = statSync(path);
+  const fd = openSync(path, "r");
+  const bytes = Buffer.alloc(8);
+  const read = (at, count) => at + count <= size && readSync(fd, bytes, 0, count, at) === count;
+  try {
+    let at = 0;
+    while (at < size) {
+      if (!read(at, 4)) return false;
+      const magic = bytes.readUInt32LE(0);
+      if (magic >= 0x184d2a50 && magic <= 0x184d2a5f) {
+        if (!read(at + 4, 4)) return false;
+        at += 8 + bytes.readUInt32LE(0);
+        if (at > size) return false;
+        continue;
+      }
+      if (magic !== 0xfd2fb528 || !read(at + 4, 1)) return false;
+      const flags = bytes[0];
+      const single = (flags & 32) !== 0;
+      at += 5 + (single ? 0 : 1) + [0, 1, 2, 4][flags & 3] + [single ? 1 : 0, 2, 4, 8][flags >> 6];
+      for (let last = false; !last;) {
+        if (!read(at, 3)) return false;
+        const head = bytes.readUIntLE(0, 3);
+        last = (head & 1) === 1;
+        // A block of type 1 is one byte, repeated.
+        at += 3 + (((head >> 1) & 3) === 1 ? 1 : head >> 3);
+      }
+      if (flags & 4) at += 4;
+      if (at > size) return false;
+    }
+    return true;
+  } finally { closeSync(fd); }
+}
+
+/** The bytes of a compressed log. Node's reader stops after one compressed part, and a log can hold several: go on where it stopped. */
+async function* unpacked(path, unzstd) {
+  const { size } = statSync(path);
+  for (let start = 0; start < size;) {
+    const out = unzstd();
+    const raw = createReadStream(path, { start });
+    raw.on("error", (e) => out.destroy(e));
+    raw.pipe(out);
+    yield* out;
+    raw.destroy();
+    if (!(out.bytesWritten > 0)) throw new Error("not a compressed log");
+    start += out.bytesWritten;
   }
+  if (!isWhole(path)) throw new Error("the log was cut off");
+}
+
+async function eachLine(path, fn, state, unzstd) {
+  const input = path.endsWith(".zst") ? Readable.from(unpacked(path, unzstd)) : createReadStream(path, { encoding: "utf8" });
+  // Not every Node version passes an error of the input on through readline: remember it and end the lines.
+  let failure = null;
+  const rl = createInterface({ input, crlfDelay: Infinity });
+  input.on("error", (e) => { failure = e; rl.close(); });
+  try {
+    for await (const raw of rl) {
+      if (!raw.trim()) continue;
+      let obj;
+      try { obj = JSON.parse(raw); } catch { state.linesSkipped++; continue; }
+      state.linesRead++;
+      noteSchema(state, obj);
+      try { fn(obj); } catch { state.linesSkipped++; }
+    }
+  } catch (e) { failure = e; }
+  if (failure) state.notRead = "a log could not be read to its end";
 }
 
 async function readClaude(state, cutoff, withPrompts) {
@@ -245,7 +312,7 @@ async function readClaude(state, cutoff, withPrompts) {
           if (block.name === "Bash") addCommandLine(state, session, block.input?.command);
         }
         // One API answer is written as several lines with the same message id and the same usage: count it once.
-        if (msg.usage) usageById.set(msg.id ?? o.uuid, { model: msg.model ?? "unknown", usage: msg.usage, session });
+        if (msg.usage) usageById.set(msg.id ?? o.uuid, { model: msg.model ?? "unknown", usage: msg.usage, session, helper: o.isSidechain ? o.agentId ?? fallback : null });
       } else if (o.type === "user" && msg) {
         seen(state, ts);
         if (typeof msg.content === "string") {
@@ -258,9 +325,9 @@ async function readClaude(state, cutoff, withPrompts) {
         }
       }
     }, state);
-    for (const { model, usage, session } of usageById.values()) {
+    for (const { model, usage, session, helper } of usageById.values()) {
       if (model === "<synthetic>") continue;
-      addTokens(state, model, { turns: 1, input: usage.input_tokens, output: usage.output_tokens, cacheRead: usage.cache_read_input_tokens, cacheWrite: usage.cache_creation_input_tokens }, session);
+      addTokens(state, model, { turns: 1, input: usage.input_tokens, output: usage.output_tokens, cacheRead: usage.cache_read_input_tokens, cacheWrite: usage.cache_creation_input_tokens }, session, helper);
     }
   }
 }
@@ -273,11 +340,15 @@ function codexCommand(args) {
   return c.join(" ");
 }
 
-async function readCodex(state, cutoff, withPrompts) {
-  for (const file of state.dirs.flatMap((d) => [...walk(d)])) {
+async function readCodex(state, cutoff, withPrompts, unzstd) {
+  for (const file of state.dirs.flatMap((d) => [...walk(d, [".jsonl", ".jsonl.zst"])])) {
     if (file.mtimeMs < cutoff) continue;
+    if (file.path.endsWith(".zst")) {
+      if (!unzstd) { state.notRead = "some logs are compressed (.zst): reading them needs Node 22.15 or later"; continue; }
+      state.tested = "real records; compressed logs on made-up samples only";
+    }
     state.files++;
-    const session = basename(file.path, ".jsonl");
+    const session = basename(basename(file.path, ".zst"), ".jsonl");
     let model = "unknown";
     let before = { input: 0, output: 0, cacheRead: 0 };
     let active = false;
@@ -316,7 +387,7 @@ async function readCodex(state, cutoff, withPrompts) {
       } else if (p.type === "function_call_output" || p.type === "custom_tool_call_output") {
         addResult(state, p.call_id, textLength(p.output));
       }
-    }, state);
+    }, state, unzstd);
     if (active) state.sessions.add(session);
   }
 }
@@ -331,12 +402,12 @@ function sinkOf(state, withPrompts) {
     notRead: (reason) => { state.notRead = reason; },
     title: (session, text) => { if (typeof text === "string" && text.trim()) conversation(state, session).title = text.trim().slice(0, TITLE_CHARS); },
     prompt: (session, ms, text) => { state.sessions.add(session); seen(state, iso(ms)); addPrompt(state, session, iso(ms), text, withPrompts); },
-    answer: (session, ms, model, tokens) => {
+    answer: (session, ms, model, tokens, helper) => {
       if (!(tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite > 0)) return;
       state.linesRead++;
       state.sessions.add(session);
       seen(state, iso(ms));
-      addTokens(state, model, { turns: 1, ...tokens }, session);
+      addTokens(state, model, { turns: 1, ...tokens }, session, helper);
       noteTime(conversation(state, session), iso(ms));
     },
   };
@@ -362,17 +433,26 @@ const middleAndMax = (values) => {
   return { median: v.length % 2 ? v[mid] : Math.round((v[mid - 1] + v[mid]) / 2), max: v[v.length - 1] };
 };
 
-/** Per-conversation counts: numbers and the client name only, no session id, path, title or content. */
+/** Per-conversation counts: numbers and the client name only, no session id, path, title or content. subagents is null where the records do not tell them apart. */
 function conversationCounts(states) {
+  const told = (client) => client === "claude-code" || recordFormats.some((f) => f.client === client && f.helpers === true);
   const all = states.flatMap((s) => [...s.conversations.values()].filter((c) => c.turns > 0 || c.prompts > 0).map((c) => ({ client: s.client, ...c })));
   const longest = [...all].sort((a, b) => b.tokens - a.tokens || b.turns - a.turns || b.prompts - a.prompts || a.client.localeCompare(b.client)).slice(0, LONGEST);
+  const total = all.reduce((n, c) => n + c.tokens, 0);
+  const share = (n) => (total ? Math.round((n / total) * 1000) / 1000 : 0);
+  const helpersOf = (c) => (told(c.client) ? { count: c.helpers.size, tokens: [...c.helpers.values()].reduce((a, b) => a + b, 0) } : null);
+  const notKnownFor = [...new Set(all.map((c) => c.client))].filter((client) => !told(client));
+  const known = all.map(helpersOf).filter(Boolean);
+  const helpers = known.reduce((a, b) => ({ count: a.count + b.count, tokens: a.tokens + b.tokens }), { count: 0, tokens: 0 });
   return {
     count: all.length,
+    totalTokens: total,
+    subagents: known.length ? { ...helpers, share: share(helpers.tokens), notKnownFor } : null,
     turns: middleAndMax(all.map((c) => c.turns)),
     tokens: middleAndMax(all.map((c) => c.tokens)),
     promptsPerConversation: middleAndMax(all.map((c) => c.prompts)),
     promptChars: middleAndMax(all.flatMap((c) => c.promptChars)),
-    longest: longest.map((c) => ({ client: c.client, turns: c.turns, tokens: c.tokens, prompts: c.prompts, models: byAmount(c.models, "tokens") })),
+    longest: longest.map((c) => ({ client: c.client, turns: c.turns, tokens: c.tokens, share: share(c.tokens), prompts: c.prompts, subagents: helpersOf(c), models: byAmount(c.models, "tokens") })),
   };
 }
 
@@ -393,22 +473,22 @@ const byCalls = (a, b) => b.calls - a.calls || (a.tool ?? a.shape).localeCompare
 /** Every tool whose records can be read, by the name used with --only and --dir. */
 export const clients = ["claude-code", "codex", ...recordFormats.map((f) => f.client)];
 
-export async function summarize({ claudeDir, codexDir, dirs = {}, only, table, chats, titles = false, days = 30, prompts = false, schema = false, now = Date.now(), sqlite = loadSqlite } = {}) {
+export async function summarize({ claudeDir, codexDir, dirs = {}, only, table, chats, titles = false, days = 30, prompts = false, schema = false, now = Date.now(), sqlite = loadSqlite, unzstd = zlib.createZstdDecompress } = {}) {
   const cutoff = now - days * 86400000;
   const wanted = only ?? (table || chats ? [] : clients);
   for (const name of [...wanted, ...Object.keys(dirs)]) if (!clients.includes(name)) throw new Error(`Unknown tool: ${name}. Known: ${clients.join(", ")}`);
   const states = [];
   const start = (client, defaults, tested) => {
-    const state = newState(client, dirs[client] ? [dirs[client]] : defaults, tested);
+    const state = newState(client, dirs[client] ? [dirs[client]].flat() : defaults, tested);
     if (schema) state.schema = new Map();
     states.push(state);
     return state;
   };
   if (wanted.includes("claude-code")) await readClaude(start("claude-code", [claudeDir ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects")], "real records"), cutoff, prompts);
-  if (wanted.includes("codex")) await readCodex(start("codex", [codexDir ?? join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions")], "real records"), cutoff, prompts);
+  if (wanted.includes("codex")) await readCodex(start("codex", [codexDir ?? join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "sessions")], "real records"), cutoff, prompts, unzstd);
   for (const f of recordFormats.filter((x) => wanted.includes(x.client))) {
     const state = start(f.client, defaultDirs(f), f.tested);
-    for (const dir of state.dirs) {
+    for (const dir of f.together ? [state.dirs] : state.dirs) {
       try { f.read(dir, sinkOf(state, prompts), { cutoff, sqlite }); } catch { state.notRead = "the records could not be read, or only in part: their format may have changed"; }
     }
   }
@@ -417,7 +497,7 @@ export async function summarize({ claudeDir, codexDir, dirs = {}, only, table, c
     format: FORMAT,
     generatedAt: new Date(now).toISOString(),
     days,
-    note: "Counts read from local session logs. Command shapes keep the name of a program found on the PATH (and a subcommand from a fixed list for well-known tools); a program given by path or a script file is counted as (script). Arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record. conversations counts each session once: turns (model answers), tokens (input, output and cache tokens added together), prompts (the user's requests) and promptChars (their length in characters); longest lists the largest by tokens, with the tokens of each model. tools and commands are counted for Claude Code and Codex only. tested says whether the reader of a source was tried on real records or on made-up samples only; notRead says why a record that exists was not read.",
+    note: "Counts read from local session logs. Command shapes keep the name of a program found on the PATH (and a subcommand from a fixed list for well-known tools); a program given by path or a script file is counted as (script). Arguments, paths, file contents and tool output are not copied. resultChars is the number of characters tools returned into the model's context. Token numbers are the ones the logs record. conversations counts each session once: turns (model answers), tokens (input, output and cache tokens added together), prompts (the user's requests) and promptChars (their length in characters); longest lists the largest by tokens, with the tokens of each model. A share is a part of totalTokens, from 0 to 1. subagents counts the helpers that a conversation started; their tokens are part of that conversation. It is null where the records do not tell them apart, which is not the same as none: only Claude Code, OpenCode, Kilo and Antigravity do. notKnownFor names the counted tools it leaves out. tools and commands are counted for Claude Code and Codex only. tested says whether the reader of a source was tried on real records or on made-up samples only; notRead says why a record that exists was not read.",
     sources: states.map((s) => ({ client: s.client, dir: s.dir, found: s.found, tested: s.tested, notRead: s.notRead, files: s.files, sessions: s.sessions.size, userPrompts: s.promptCount, linesRead: s.linesRead, linesSkipped: s.linesSkipped, first: s.first, last: s.last })),
     models: states.flatMap((s) => [...s.models].map(([model, m]) => ({ client: s.client, model, ...m }))),
     tools: states.flatMap((s) => [...s.tools].map(([tool, t]) => ({ client: s.client, tool, calls: t.calls, sessions: t.sessions.size, resultChars: t.resultChars })).sort(byCalls)),
