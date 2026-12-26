@@ -1,6 +1,6 @@
 # Kickinpon skill
 
-**Use AI better, with your own agent.** Four agent skills for [Kickinpon](https://kickinpon.com/). `kickinpon` is the short entry: it says what Kickinpon does and which of the other three fits. `kickinpon-library` finds tools and workflows, checks what each one needs and installs the one you choose. `kickinpon-audit` reviews how you work with AI, which tools you use and how you pay. `kickinpon-process-review` looks at how a piece of your work is done today and lists the forms of automation that exist for each step.
+**Use AI better, with your own agent.** Four agent skills for [Kickinpon](https://kickinpon.com/). `kickinpon` is the short entry: it says what Kickinpon does and which of the other three fits. `kickinpon-library` finds tools and workflows, checks what each one needs and installs the one you choose. `kickinpon-audit` reviews how you work with AI, which tools you use and how you pay. `kickinpon-process-review` (development version, tried on made-up examples only) looks at how a piece of your work is done today and lists the forms of automation that exist for each step.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Agent Skills](https://img.shields.io/badge/Agent_Skills-SKILL.md-2ea44f)
@@ -141,7 +141,7 @@ The skill is the easiest start; agents can also reach Kickinpon directly:
 | `skills/kickinpon/` | A copy of the entry skill (the originals of all four are on kickinpon.com): what Kickinpon does and which skill to open |
 | `skills/kickinpon-library/` | A copy of the library skill: find, check, install. `references/` holds `access.md` (when a call does not get through), `fields.md` (what the fields mean), `help.md` (tell Kickinpon about a problem) and `mcp.md` (connecting MCP clients) |
 | `skills/kickinpon-audit/` | A copy of the AI use review skill: `SKILL.md`, its local script `scripts/usage-summary.mjs` with the readers in `scripts/more-records.mjs`, and `references/usage-records.md` (where tools show usage and keep records) |
-| `skills/kickinpon-process-review/` | The business process review skill and an example report |
+| `skills/kickinpon-process-review/` | The business process review skill (development version, tried on made-up examples only) and an example report |
 | `examples/` | Three made-up review reports |
 | `CONTRIBUTING.md` | How to take part |
 | `skills/*/references/clients.md` | Supported agent clients; the same file is in every skill |
