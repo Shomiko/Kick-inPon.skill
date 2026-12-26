@@ -7,9 +7,9 @@ Checked 2026-12-25. Products change these pages: if a page looks different, go b
 | Tool | By model | By conversation | Cost or quota | Where |
 | --- | --- | --- | --- | --- |
 | Cursor | yes | [no](https://forum.cursor.com/t/token-usage-analytics-per-project-repo-cwd/167142) | cost | the usage page of the web dashboard, which exports a CSV ([third-party description](https://raw.githubusercontent.com/miiiiiiich/agent-walker/HEAD/docs/cursor.md)) |
-| GitHub Copilot, personal plans | yes | no | cost | the billing pages of the GitHub account ([docs](https://docs.github.com/en/copilot/how-tos/manage-and-track-spending/monitor-ai-usage)) |
+| GitHub Copilot, personal plans | yes | no | cost | the billing pages of the GitHub account ([docs](https://docs.github.com/en/copilot/how-tos/manage-and-track-spending/monitor-ai-usage)). It publishes a price per token for each model, and 1 credit = USD 0.01 ([docs](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing)) |
 | Kilo Code, team plan | yes | not documented; by project | cost | the dashboard; use paid through another provider is not in it ([docs](https://kilo.ai/docs/plans/analytics)) |
-| Antigravity | by model group | not documented | remaining quota | the usage command ([docs](https://antigravity.google/docs/cli/commands/usage)) |
+| Antigravity | by model group | not documented | remaining quota | the usage command ([docs](https://antigravity.google/docs/cli/commands/usage)); the script reads its records by model and by conversation |
 | Devin | not documented | yes | use and remaining quota | the usage page ([docs](https://docs.devin.ai/admin/billing/usage.md)) |
 
 ## Records on this machine that the script reads
@@ -19,7 +19,7 @@ Checked 2026-12-25. Products change these pages: if a page looks different, go b
 | Name for `--only` | Record | Reader tried on |
 | --- | --- | --- |
 | `claude-code` | `~/.claude/projects` | real records |
-| `codex` | `~/.codex/sessions` | real records |
+| `codex` | `~/.codex/sessions`, also compressed logs (`.jsonl.zst`) | real records; compressed logs: made-up samples |
 | `cline` | `<storage>/saoudrizwan.claude-dev`, `~/.cline/data` | made-up samples |
 | `roo-code` | `<storage>/rooveterinaryinc.roo-cline` | made-up samples |
 | `kilo-code` | `<storage>/kilocode.kilo-code` | made-up samples |
@@ -27,8 +27,11 @@ Checked 2026-12-25. Products change these pages: if a page looks different, go b
 | `opencode` | `<data>/opencode/opencode*.db` | made-up samples |
 | `gemini-cli` | `~/.gemini/tmp/<project>/chats` | made-up samples |
 | `copilot-cli` | `~/.copilot/session-store.db` | made-up samples |
+| `antigravity` | `~/.gemini/antigravity/conversations`, `~/.gemini/antigravity-cli/conversations`, `~/.gemini/antigravity-ide/conversations` (`.db` files; `.pb` files are not read) | made-up samples |
 
 All of them record the model, the conversation and the tokens. The made-up samples follow the formats as two open-source programs read them ([codeburn](https://www.npmjs.com/package/codeburn) 0.9.29 and [tokscale](https://github.com/junhoyeo/tokscale) 4.27.2). If the numbers look wrong next to the tool's own usage page, use the page and say so in the report.
+
+Antigravity can name a model by an internal name such as `MODEL_PLACEHOLDER_M16`: ask the user which model they chose. On Windows with WSL, both systems have a home folder of their own, and the script reads the one it runs in. If you can run commands in the other system too, run it there as well; otherwise write in the report which system was not read.
 
 Cursor keeps no usable token counts on the machine: use its CSV.
 
@@ -47,7 +50,6 @@ The third-party program in Step 1 of the skill ([tokscale](https://github.com/ju
 | Kiro | `~/.kiro/sessions` |
 | Junie | `~/.junie/sessions` |
 | Droid | `~/.factory/sessions` |
-| Antigravity CLI, Antigravity IDE extension | `~/.gemini/antigravity-cli/conversations`, `~/.gemini/antigravity/conversations` |
 | Augment Code (command line) | `~/.augment/sessions` |
 | Goose | `~/.local/share/goose/sessions`; Windows `%APPDATA%/Block/goose/data/sessions` |
 | OpenClaw | `~/.openclaw/agents` |
