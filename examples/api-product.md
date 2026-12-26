@@ -7,7 +7,7 @@
 - You pay one provider for each call your product makes: 146.50 dollars in the month you exported.
 - Sorting support tickets is the largest part, 100 dollars. Writing replies is 45 dollars.
 - You counted 100 recent tickets: 30 were automatic notices with a fixed subject line. The model sorts those too.
-- Picking out those notices needs no model. A small program could do this; it needs someone who can write one.
+- Picking out those notices needs no model. A small program could do this; your agent can write it, and the message to send is in this report.
 
 ## 2. Inventory
 
@@ -15,7 +15,7 @@ Two people, a help desk product for small shops.
 
 | Tool | What for | Where it runs | How it is paid | Evidence |
 | --- | --- | --- | --- | --- |
-| Provider D, API | sort tickets, draft replies, search | the product's server | pay per use | table exported from the provider, split by model and feature |
+| Provider D, API | sort tickets, draft replies, search | the product's server | pay per use, no renewal | table exported from the provider, split by model and feature |
 
 Which work goes to which model:
 
@@ -46,13 +46,15 @@ From the exported table, one month. It holds totals, not single conversations.
 
 ## 6. Suggestions
 
-- **Recognise automatic notices: small program.** Input: the subject line. Output: "notice" or "ticket". Only tickets then go to the model.
+The largest share of the cost comes first. A share here is a share of the 146.50 dollars.
+
+- **Recognise automatic notices, about 20%: small program.** Input: the subject line. Output: "notice" or "ticket". Only tickets then go to the model. A message you can send to your agent:
+
+  > Write a small program for this step: recognise automatic notices by their subject line. The input is one subject line. The output is "notice" or "ticket". It must not change anything else. Test it on one real example, show me the result, and tell me how to run it.
+
+  To check it: run it on the 100 tickets you counted.
 - **Check the form of the answer: leave as is.** You said your code already does this.
-- **Decide the topic: one entry to look at.** [Laya Decision Gateway](https://laya.harshad.eu.org), a hosted service; its listing names support ticket triage. It needs an API key. Not stated: price, license, where tickets are processed. Your customers' text would go to another company.
-
-## 7. Prices
-
-The provider in this example is invented, so there are none. A real report lists each price with its date and source link.
+- **Decide the topic: one entry to look at.** [Laya Decision Gateway](https://laya.harshad.eu.org), a hosted service; its listing names support ticket triage. It needs an API key. Not stated: price, license, where tickets are processed. Your customers' text would go to another company. There is no record of anyone having tried it.
 
 ## 8. Estimated savings
 
