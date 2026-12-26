@@ -27,7 +27,7 @@ An item or workflow does not work. `problem` is `install_failed`, `does_not_run`
 ```sh
 curl -s -X POST "https://kickinpon.com/api/agent/v1/ask_for_help" \
   -H "Authorization: Bearer ${KICKINPON_AGENT_KEY:-$(cat ~/.kickinpon/agent-key)}" -H "Content-Type: application/json" \
-  -d '{"items":["act"],"environment":{"os":"macos","agent_tool":"other"},"problem":"install_failed","details":"npm ERR! 404 Not Found"}'
+  -d '{"items":["gh-nektos-act"],"environment":{"os":"macos","agent_tool":"other"},"problem":"install_failed","details":"npm ERR! 404 Not Found"}'
 ```
 
 For the other two, send this as the body instead:

@@ -58,7 +58,7 @@ What a client sends for one tool call (after the protocol handshake its MCP vers
 Then take an entry with the tool named in its `retrieve`: `get_item` for a component, `fetch_workflow` for a workflow, `get_deliverable` for an acceptance sheet or replacement note.
 
 ```json
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_item","arguments":{"slug":"claude-code"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_item","arguments":{"slug":"gh-anthropics-claude-code"}}}
 ```
 
 ```json
