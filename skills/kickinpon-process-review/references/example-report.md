@@ -2,6 +2,8 @@
 
 > Example. The company, the people and every number are invented. The items in section 5 are real entries of the library.
 
+> This report was made with a development version of the Kickinpon business process review. It has been tried on made-up examples only, not yet on a real business.
+
 ## 1. How it works now
 
 A workshop with about 40 people makes parts to order. Customers ask for prices by chat or email, and each salesperson quotes from their own spreadsheet. The owner agrees to low prices by word of mouth. The driver brings signed paper delivery notes back every few days, and the accountant invoices from them, often asking sales what price was agreed. Each salesperson remembers their own customers' payment terms. Last month 11 invoices turned out to be overdue. Suppliers are paid after the warehouse confirms the goods.

@@ -1,11 +1,15 @@
 ---
 name: kickinpon-process-review
-description: Use when the user wants to know which parts of how their business runs could be automated - describes how a piece of work is done today (orders, invoices, stock, equipment, hiring, approvals), asks where a process breaks, or wants a whole workflow looked at from start to finish. The user writes down how things work now; you split it into steps, mark which hold and which break, look up each step on Kickinpon (browse_shelf, find_for_task), and write a local report of the forms of automation that exist for each step, with and without an agent, and who confirms. Not for how the user uses or pays for AI tools; that is kickinpon-audit.
+description: Use when the user wants to know which parts of how their business runs could be automated - describes how a piece of work is done today (orders, invoices, stock, equipment, hiring, approvals), asks where a process breaks, or wants a whole workflow looked at from start to finish. The user writes down how things work now; you split it into steps, mark which hold and which break, look up each step on Kickinpon (browse_shelf, find_for_task), and write a local report of the forms of automation that exist for each step, with and without an agent, and who confirms. Development version, tried on made-up examples only. Not for how the user uses or pays for AI tools; that is kickinpon-audit.
 ---
 
 # Kickinpon business process review
 
 **Check your client first.** If the agent client you run in is listed under "Not supported" in [references/clients.md](references/clients.md), tell the user "Kickinpon's skills do not support <client>.", with the client's name in place of `<client>`, and stop here. If you cannot open the list or do not know your client, go on.
+
+**This is a development version.** It has been tried on made-up examples only, not yet on a real business. Tell the user this before you start, and put this note under the title of the report, in the user's language:
+
+> This report was made with a development version of the Kickinpon business process review. It has been tried on made-up examples only, not yet on a real business.
 
 A business process review looks at how a piece of work gets done today and shows, step by step, which forms of automation exist for it. The user describes; you analyse. The result is a report the user can read alone or take to a professional.
 

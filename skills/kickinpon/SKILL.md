@@ -11,7 +11,7 @@ Kickinpon is a large tool library with its own guided reviews, made for agents t
 
 1. **Find tools and build workflows**: `kickinpon-library`. Components (tools, skills, MCP servers, scripts and more) and ready-made workflows, on shelves you can browse and search. Take one piece, or combine pieces freely into a workflow of your own.
 2. **Audit how the user uses AI**: `kickinpon-audit`. Kickinpon's own audit process, built on the library and its price records. You take stock of the user's AI tools, costs and repeated work, and write a report on what could cost less or work better.
-3. **Diagnose a business process**: `kickinpon-process-review`. Kickinpon's own diagnosis process, built on the library. The user describes how work is done today; you split it into steps and write a report on which forms of automation, with and without an agent, exist for each.
+3. **Diagnose a business process**: `kickinpon-process-review`. Development version, tried on made-up examples only. Kickinpon's own diagnosis process, built on the library. The user describes how work is done today; you split it into steps and write a report on which forms of automation, with and without an agent, exist for each.
 
 ## Open the one that fits
 
