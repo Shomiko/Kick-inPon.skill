@@ -15,7 +15,7 @@ npx skills add Shomiko/Kick-inPon.skill
 ```
 
 <!-- kickinpon:counts -->
-Kickinpon lists 17,000+ components, 6,000+ of them with a prepared card, and 160 ready-made workflows.
+Kickinpon lists 17,000+ components, 7,000+ of them with a prepared card, and 160 ready-made workflows.
 <!-- /kickinpon:counts -->
 
 ## What it does
